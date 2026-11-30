@@ -7,8 +7,13 @@ export const STORE_LIMITS = {
   ciphertext: 4096,
   /** Por quantos dias o link funciona. */
   days: 90,
-  /** Quantas flores um mesmo IP cria por hora. */
+  /** Quantas flores um mesmo IP (ou faixa /64 de IPv6) cria por hora. */
   perHour: 30,
+  /**
+   * Quantas flores o site todo aceita por hora. Segura quem troca de IP para encher o banco;
+   * fica bem acima do uso normal e, se chegar nele, só atrasa novas flores até a hora virar.
+   */
+  allPerHour: 1000,
 } as const;
 
 /** Confere o que o navegador mandou para guardar. `null` quando não é um presente cifrado. */

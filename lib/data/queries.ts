@@ -4,6 +4,11 @@ import { db } from "@/lib/db";
 import { gifts } from "@/lib/db/schema";
 import type { Sealed } from "@/lib/gift-crypto";
 import { isGiftId } from "@/lib/gift-id";
+import { assertProductionSecrets } from "@/lib/env";
+
+// O limite de flores por IP (lib/data/actions.ts) guarda o IP como HMAC com esta chave. Este
+// módulo é carregado no build (página do link), então é aqui que o deploy de produção para sem ela.
+assertProductionSecrets(["RATE_LIMIT_SECRET"]);
 
 /** O presente cifrado de um link. `null` quando o código não existe ou o link venceu. */
 export const getSealedGift = async (id: string): Promise<Sealed | null> => {
