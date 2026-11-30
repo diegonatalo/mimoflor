@@ -62,6 +62,19 @@ describe("Creator", () => {
     expect(screen.getByText("Com bilhete surpresa")).toBeInTheDocument();
   });
 
+  it("na prévia, um nome com palavra longa quebra a linha", async () => {
+    send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
+    const user = userEvent.setup();
+    render(<Creator />);
+    const to = "B".repeat(40);
+
+    await user.type(screen.getByRole("textbox", { name: "Para" }), to);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    expect(await screen.findByText(`Para ${to}`)).toHaveClass("wrap-anywhere");
+    expect(screen.getByRole("link", { name: `Ver como ${to} vai receber` })).toHaveClass("wrap-anywhere");
+  });
+
   it("mostra o erro do servidor e deixa tentar de novo", async () => {
     send.mockResolvedValue({ ok: false, error: "Muitas flores em pouco tempo. Espere um pouco e tente de novo." });
     const user = userEvent.setup();

@@ -87,3 +87,25 @@ test("o buquê chega com a cor das rosas escolhida", async ({ page, browser }) =
   await expect(other.getByRole("img", { name: "Buquê com rosas azuis" })).toBeVisible();
   await context.close();
 });
+
+test("nome e bilhete com palavra longa não criam rolagem horizontal no celular", async ({ page, browser }) => {
+  const to = "C".repeat(40);
+  const note = `Olha isso: https://exemplo.com.br/${"x".repeat(240)}`;
+  const noHorizontalScroll = (target: typeof page) =>
+    target.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const link = await createFlower(page, { to, note });
+  expect(await noHorizontalScroll(page)).toBe(true);
+
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: "reduce" });
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(other.getByText(`${to},`)).toBeVisible();
+  expect(await noHorizontalScroll(other)).toBe(true);
+
+  await other.getByRole("button", { name: "Abrir a flor" }).click();
+  await expect(other.getByText(note)).toBeVisible();
+  expect(await noHorizontalScroll(other)).toBe(true);
+  await context.close();
+});

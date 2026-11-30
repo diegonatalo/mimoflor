@@ -105,7 +105,7 @@ const GiftReveal = ({ gift }: { gift: Gift }) => {
     return (
       <Shell>
         <div className="flex flex-1 flex-col items-center justify-center gap-2.5">
-          {gift.to && <p className={EYEBROW}>{gift.to},</p>}
+          {gift.to && <p className={cn(EYEBROW, "max-w-full wrap-anywhere")}>{gift.to},</p>}
           <h1 className="max-w-[300px] font-serif text-[40px] font-medium leading-[1.08] tracking-[-0.02em]">
             {gift.to ? "chegou uma flor pra você" : "Chegou uma flor pra você"}
           </h1>
@@ -148,7 +148,7 @@ const GiftReveal = ({ gift }: { gift: Gift }) => {
         <h1
           ref={heading}
           tabIndex={-1}
-          className="mt-1.5 max-w-[330px] font-serif text-[30px] font-normal italic leading-tight tracking-[-0.01em] focus:outline-none"
+          className="mt-1.5 max-w-[330px] wrap-anywhere font-serif text-[30px] font-normal italic leading-tight tracking-[-0.01em] focus:outline-none"
         >
           {gift.to ? `Para ${gift.to}` : "Pra você"}
         </h1>
@@ -158,7 +158,7 @@ const GiftReveal = ({ gift }: { gift: Gift }) => {
               <p className={cn(EYEBROW, "mb-2 flex items-center gap-2 text-xs")}>
                 <span aria-hidden="true">✦</span> Um bilhete pra você
               </p>
-              <p className="whitespace-pre-line font-serif text-[17px] leading-normal">{gift.note}</p>
+              <p className="whitespace-pre-line wrap-anywhere font-serif text-[17px] leading-normal">{gift.note}</p>
             </div>
           )}
         </section>

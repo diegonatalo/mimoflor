@@ -60,6 +60,19 @@ describe("ReceivedGift", () => {
     expect(screen.getByRole("heading", { name: "Pra você" })).toBeInTheDocument();
   });
 
+  it("quebra nome e bilhete com uma palavra longa, sem estourar a largura", async () => {
+    reduceMotion(true);
+    const user = userEvent.setup();
+    const to = "A".repeat(40);
+    const note = `Olha isso: https://exemplo.com.br/${"x".repeat(200)}`;
+    await openWith({ ...GIFT, to, note });
+
+    expect(await screen.findByText(`${to},`)).toHaveClass("wrap-anywhere");
+    await user.click(screen.getByRole("button", { name: "Abrir a flor" }));
+    expect(screen.getByRole("heading", { name: `Para ${to}` })).toHaveClass("wrap-anywhere");
+    expect(await screen.findByText(note)).toHaveClass("wrap-anywhere");
+  });
+
   it("avisa quando falta a chave no link", async () => {
     await openWith(GIFT, () => "");
     expect(screen.getByRole("heading", { name: "Este link está incompleto" })).toBeInTheDocument();

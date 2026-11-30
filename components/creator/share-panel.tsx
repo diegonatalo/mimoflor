@@ -44,7 +44,7 @@ export const SharePanel = ({ gift, link, onBack, onRestart }: SharePanelProps) =
       <div className="relative flex flex-col items-center gap-1 overflow-hidden rounded-[32px] border border-line bg-surface px-5 pb-5 pt-[18px] shadow-soft lg:flex-1 lg:py-10">
         <div className="halo w-[320px] lg:w-[520px]" aria-hidden="true" />
         <Flower flower={gift.flower} className="relative w-[156px] lg:w-[260px]" />
-        <p className="relative mt-1 font-serif text-2xl italic leading-tight lg:text-3xl">{gift.to ? `Para ${gift.to}` : "Pra você"}</p>
+        <p className="relative mt-1 max-w-full wrap-anywhere font-serif text-2xl italic leading-tight lg:text-3xl">{gift.to ? `Para ${gift.to}` : "Pra você"}</p>
         {gift.note && (
           <span className="relative mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-semibold text-accent">
             <span aria-hidden="true">✦</span> Com bilhete surpresa
@@ -102,7 +102,7 @@ export const SharePanel = ({ gift, link, onBack, onRestart }: SharePanelProps) =
           consegue ler.
         </p>
         <div className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm lg:justify-start">
-          <a href={link} target="_blank" rel="noopener" className="min-h-11 content-center text-muted underline underline-offset-4 hover:text-ink">
+          <a href={link} target="_blank" rel="noopener" className="min-h-11 max-w-full content-center wrap-anywhere text-muted underline underline-offset-4 hover:text-ink">
             Ver como {gift.to || "a pessoa"} vai receber
           </a>
           <button type="button" onClick={onRestart} className="min-h-11 cursor-pointer text-muted underline underline-offset-4 hover:text-ink">
