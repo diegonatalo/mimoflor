@@ -3,7 +3,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
 import { headers } from "next/headers";
-import { clientIp } from "@/lib/client-ip";
+import { clientIp, networkOf } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
 import { newGiftId } from "@/lib/gift-id";
@@ -17,14 +17,15 @@ export type CreateGiftResult = { ok: true; id: string } | { ok: false; error: st
  * cria por hora. O IP vira um HMAC antes de chegar ao banco.
  */
 
-// Sem RATE_LIMIT_SECRET (no computador, no CI), cada servidor sorteia o seu.
+// Em produção o build para sem RATE_LIMIT_SECRET (conferido em lib/data/queries.ts, que o build
+// carrega). No computador e no CI, sem ele, cada servidor sorteia o seu.
 const secret = process.env.RATE_LIMIT_SECRET || randomBytes(32).toString("hex");
 
-const underLimit = async (): Promise<boolean> => {
-  if (process.env.GIFT_RATE_LIMIT === "off") return true;
-  const ip = clientIp(await headers()) ?? "sem-ip";
-  const key = createHmac("sha256", secret).update(ip).digest("base64url");
+/** Chave do site todo: não é HMAC de IP nenhum, então nunca colide com a de um IP. */
+const ALL_KEY = "all";
 
+/** Soma uma flor na contagem da chave, numa operação só, e devolve o total da hora. */
+const hit = async (key: string): Promise<number> => {
   const expired = sql`${rateLimits.resetAt} < now()`;
   const [row] = await db
     .insert(rateLimits)
@@ -37,8 +38,15 @@ const underLimit = async (): Promise<boolean> => {
       },
     })
     .returning({ hits: rateLimits.hits });
+  return row.hits;
+};
 
-  return row.hits <= STORE_LIMITS.perHour;
+const underLimit = async (): Promise<boolean> => {
+  if (process.env.GIFT_RATE_LIMIT === "off") return true;
+  const network = networkOf(clientIp(await headers()) ?? "sem-ip");
+  const key = createHmac("sha256", secret).update(network).digest("base64url");
+  if ((await hit(key)) > STORE_LIMITS.perHour) return false;
+  return (await hit(ALL_KEY)) <= STORE_LIMITS.allPerHour;
 };
 
 export async function createGift(input: unknown): Promise<CreateGiftResult> {
