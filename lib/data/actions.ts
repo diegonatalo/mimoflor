@@ -1,13 +1,14 @@
 "use server";
 
-import { createHmac, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { headers } from "next/headers";
-import { clientIp, networkOf } from "@/lib/client-ip";
+import { clientIp } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
 import { hashDeleteToken, isDeleteToken } from "@/lib/delete-token";
 import { isGiftId, newGiftId } from "@/lib/gift-id";
+import { ALL_KEY, type RateLimitScope, rateLimitKey } from "@/lib/rate-limit";
 import { STORE_LIMITS, parseSealed } from "@/lib/sealed";
 
 export type CreateGiftResult = { ok: true; id: string } | { ok: false; error: string };
@@ -22,9 +23,6 @@ export type DeleteGiftResult = { ok: true } | { ok: false; error: string };
 // Em produção o build para sem RATE_LIMIT_SECRET (conferido em lib/data/queries.ts, que o build
 // carrega). No computador e no CI, sem ele, cada servidor sorteia o seu.
 const secret = process.env.RATE_LIMIT_SECRET || randomBytes(32).toString("hex");
-
-/** Chave do site todo: não é HMAC de IP nenhum, então nunca colide com a de um IP. */
-const ALL_KEY = "all";
 
 /** Soma uma flor na contagem da chave, numa operação só, e devolve o total da hora. */
 const hit = async (key: string): Promise<number> => {
@@ -43,13 +41,8 @@ const hit = async (key: string): Promise<number> => {
   return row.hits;
 };
 
-/** HMAC da rede de quem chama. As exclusões contam numa chave à parte das criações. */
-const networkKey = async (scope: "create" | "delete"): Promise<string> => {
-  const network = networkOf(clientIp(await headers()) ?? "sem-ip");
-  return createHmac("sha256", secret)
-    .update(scope === "create" ? network : `delete:${network}`)
-    .digest("base64url");
-};
+/** HMAC da rede de quem chama (lib/rate-limit.ts). */
+const networkKey = async (scope: RateLimitScope): Promise<string> => rateLimitKey(secret, clientIp(await headers()), scope);
 
 const underLimit = async (): Promise<boolean> => {
   if (process.env.GIFT_RATE_LIMIT === "off") return true;
