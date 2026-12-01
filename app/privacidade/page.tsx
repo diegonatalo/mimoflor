@@ -3,7 +3,7 @@ import { LegalLayout } from "@/components/legal-layout";
 import { LegalPage, type LegalSection } from "@/components/legal-page";
 import { STORE_LIMITS } from "@/lib/sealed";
 import { PRIVACY_EMAIL, SITE_NAME } from "@/lib/site";
-import { THEME_KEY } from "@/lib/storage-keys";
+import { SENT_GIFTS_KEY, THEME_KEY } from "@/lib/storage-keys";
 
 export const metadata: Metadata = {
   title: "Privacidade",
@@ -31,12 +31,20 @@ const sections: LegalSection[] = [
         <li>
           <strong>A flor cifrada.</strong> Quando você envia uma flor, o seu aparelho cifra a flor, o nome e o
           bilhete antes de mandar qualquer coisa. Guardamos só esse texto cifrado, que não conseguimos ler, para entregá-lo
-          a quem abrir o link (execução do serviço que você pediu). Ele é apagado depois de {STORE_LIMITS.days} dias.
+          a quem abrir o link (execução do serviço que você pediu). Junto com ele fica um código embaralhado (SHA-256) do
+          token de exclusão, que serve só para conferir o pedido de quem quiser apagar a flor. Tudo é apagado depois de{" "}
+          {STORE_LIMITS.days} dias, ou antes, se você apagar a flor.
         </li>
         <li>
           <strong>Uma contagem por IP.</strong> Para evitar abuso, contamos quantas flores saem de cada endereço IP por
           hora. O IP não é guardado: vira um código embaralhado (HMAC) que não dá para desfazer. A contagem some um dia
           depois (legítimo interesse: segurança do serviço).
+        </li>
+        <li>
+          <strong>As flores que você enviou</strong>, no seu navegador (com o nome <code>{SENT_GIFTS_KEY}</code>): para cada
+          uma, só o código do link e o token de exclusão, que permite apagá-la. Nada de nome, bilhete ou chave. Cada item some
+          sozinho quando o link vence e sai na hora quando você apaga a flor; limpar os dados do site no navegador também
+          apaga tudo (aí a flor só pode ser apagada pelo e-mail abaixo).
         </li>
         <li>
           <strong>O tema que você escolheu</strong>, claro ou escuro, fica só no seu navegador (com o nome{" "}
@@ -59,6 +67,13 @@ const sections: LegalSection[] = [
           Por isso, quem tiver o link inteiro consegue ler a flor e as mensagens. Envie só para quem você quer, e evite
           escrever dados pessoais sensíveis.
         </p>
+        <p>
+          Ao enviar, o link inteiro, com a chave, passa pelo app que você escolher. Quando o navegador tem a folha de
+          compartilhar do sistema (o botão &quot;Enviar pelo WhatsApp ou outro app&quot;), o link vai direto para o app escolhido.
+          Quando não tem, o botão &quot;WhatsApp&quot; abre o endereço <code>wa.me</code> com o texto e o link inteiro dentro dele: nesse
+          caso, o WhatsApp (Meta) recebe o link completo, com a chave, nos servidores dele. Se preferir evitar isso, use
+          &quot;Copiar&quot; e cole o link onde quiser.
+        </p>
       </>
     ),
   },
@@ -77,7 +92,13 @@ const sections: LegalSection[] = [
           página (sem a chave, que fica depois do <code>#</code>).
         </li>
         <li>
-          <strong>Neon</strong>: banco de dados Postgres, em São Paulo, onde ficam a flor cifrada e a contagem por IP.
+          <strong>Neon</strong>: banco de dados Postgres, em São Paulo, onde ficam a flor cifrada, o código do token de
+          exclusão e a contagem por IP.
+        </li>
+        <li>
+          <strong>O app que você escolher para enviar o link</strong>, como o WhatsApp (Meta): recebe o link completo, com a
+          chave, quando você o usa para enviar a flor. Pelo botão &quot;WhatsApp&quot; sem a folha de compartilhar, o link passa
+          pelo endereço <code>wa.me</code>, nos servidores da Meta.
         </li>
       </ul>
     ),
@@ -89,8 +110,14 @@ const sections: LegalSection[] = [
       <>
         <p>
           Pela LGPD (art. 18), você pode pedir para confirmar, ver, corrigir ou apagar seus dados. Como o {SITE_NAME} não
-          tem contas, não sabemos quem enviou cada flor: para apagar uma antes dos {STORE_LIMITS.days} dias, mande o código
-          do link (as letras depois de <code>/f/</code>, sem a parte depois do <code>#</code>) para {email}.
+          tem contas, quem prova que enviou a flor é o token de exclusão guardado no seu navegador.
+        </p>
+        <p>
+          Para apagar uma flor antes dos {STORE_LIMITS.days} dias, use &quot;Apagar esta flor&quot; logo depois de criar, ou abra o
+          link da flor no mesmo navegador em que você a criou e use &quot;Apagar esta flor&quot; no fim da página. Ela sai do banco
+          na hora, e o link passa a dizer que a flor não está mais aqui. Se você limpou os dados do navegador ou trocou de
+          aparelho, mande o código do link (as letras depois de <code>/f/</code>, sem a parte depois do <code>#</code>) para{" "}
+          {email}.
         </p>
       </>
     ),
@@ -108,7 +135,7 @@ export default function PrivacyPage() {
       <LegalPage
         title="Privacidade"
         summary={`Resumo: o ${SITE_NAME} não tem conta nem cookies. A flor é cifrada no seu aparelho, guardada por ${STORE_LIMITS.days} dias, e só quem tem o link consegue ler.`}
-        updatedAt="2026-11-25"
+        updatedAt="2026-11-30"
         sections={sections}
       />
     </LegalLayout>

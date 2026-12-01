@@ -14,6 +14,8 @@ export const STORE_LIMITS = {
    * fica bem acima do uso normal e, se chegar nele, só atrasa novas flores até a hora virar.
    */
   allPerHour: 1000,
+  /** Quantos pedidos para apagar uma flor um mesmo IP (ou faixa /64) faz por hora. */
+  deletesPerHour: 30,
 } as const;
 
 /** Confere o que o navegador mandou para guardar. `null` quando não é um presente cifrado. */
