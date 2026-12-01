@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DeleteGift } from "@/components/delete-gift";
 import { Flower } from "@/components/flower";
 import { BackIcon, ChatIcon, CheckIcon, CopyIcon, ShareIcon } from "@/components/icons";
-import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import { useCanShare } from "@/hooks/use-browser";
 import { cn } from "@/lib/cn";
 import type { Gift } from "@/lib/gift";
@@ -13,6 +14,10 @@ import { STORE_LIMITS } from "@/lib/sealed";
 type SharePanelProps = {
   gift: Gift;
   link: string;
+  /** código do link */
+  id: string;
+  /** token de exclusão desta flor */
+  deleteToken: string;
   /** volta para a criação, com tudo como estava */
   onBack: () => void;
   /** começa uma flor nova, do zero */
@@ -20,13 +25,14 @@ type SharePanelProps = {
 };
 
 /** A flor pronta: prévia, o link e os jeitos de enviar. */
-export const SharePanel = ({ gift, link, onBack, onRestart }: SharePanelProps) => {
+export const SharePanel = ({ gift, link, id, deleteToken, onBack, onRestart }: SharePanelProps) => {
   const [copied, setCopied] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const canShare = useCanShare();
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // quem usa teclado ou leitor de tela chega direto no próximo passo
-  useEffect(() => heading.current?.focus(), []);
+  // quem usa teclado ou leitor de tela chega direto no próximo passo (e no aviso, depois de apagar)
+  useEffect(() => heading.current?.focus(), [deleted]);
 
   const copy = async () => {
     try {
@@ -37,7 +43,23 @@ export const SharePanel = ({ gift, link, onBack, onRestart }: SharePanelProps) =
     }
   };
 
+  // a folha de compartilhar entrega o link direto ao app escolhido (WhatsApp incluído),
+  // sem passar a chave por um endereço da web como o wa.me
   const share = () => navigator.share({ title: "Uma flor pra você", text: SHARE_TEXT, url: link }).catch(() => {});
+
+  if (deleted) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-3 px-5 pb-10 text-center">
+        <h1 ref={heading} tabIndex={-1} className="font-serif text-[28px] font-medium tracking-[-0.01em] focus:outline-none lg:text-4xl">
+          A flor foi apagada
+        </h1>
+        <p className="text-[15px] leading-normal text-muted">Quem abrir o link agora vai ver que ela não está mais aqui.</p>
+        <button type="button" onClick={onRestart} className={cn(PRIMARY_BUTTON, "mt-3 w-full")}>
+          Criar outra flor
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-5 pb-10 lg:max-w-4xl lg:flex-row lg:items-center lg:gap-12">
@@ -86,14 +108,16 @@ export const SharePanel = ({ gift, link, onBack, onRestart }: SharePanelProps) =
           {copied ? "Link copiado" : ""}
         </p>
 
-        <div className={cn("mt-3 grid gap-2.5", canShare && "grid-cols-2")}>
-          <a href={whatsappUrl(link)} target="_blank" rel="noopener noreferrer" className={PRIMARY_BUTTON}>
-            <ChatIcon /> WhatsApp
-          </a>
-          {canShare && (
-            <button type="button" onClick={share} className={GHOST_BUTTON}>
-              <ShareIcon /> Mais opções
+        <div className="mt-3 grid gap-2.5">
+          {canShare ? (
+            <button type="button" onClick={share} className={PRIMARY_BUTTON}>
+              <ShareIcon /> Enviar pelo WhatsApp ou outro app
             </button>
+          ) : (
+            // sem a folha de compartilhar, o wa.me é o jeito: o link inteiro vai no endereço (ver a política)
+            <a href={whatsappUrl(link)} target="_blank" rel="noopener noreferrer" className={PRIMARY_BUTTON}>
+              <ChatIcon /> WhatsApp
+            </a>
           )}
         </div>
 
@@ -109,6 +133,7 @@ export const SharePanel = ({ gift, link, onBack, onRestart }: SharePanelProps) =
             Criar outra flor
           </button>
         </div>
+        <DeleteGift id={id} token={deleteToken} onDeleted={() => setDeleted(true)} className="mt-2 self-center lg:self-start" />
       </div>
     </div>
   );

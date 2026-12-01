@@ -1,15 +1,17 @@
 "use server";
 
 import { createHmac, randomBytes } from "node:crypto";
-import { lt, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { clientIp, networkOf } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
-import { newGiftId } from "@/lib/gift-id";
+import { hashDeleteToken, isDeleteToken } from "@/lib/delete-token";
+import { isGiftId, newGiftId } from "@/lib/gift-id";
 import { STORE_LIMITS, parseSealed } from "@/lib/sealed";
 
 export type CreateGiftResult = { ok: true; id: string } | { ok: false; error: string };
+export type DeleteGiftResult = { ok: true } | { ok: false; error: string };
 
 /*
  * Ação pública (não há contas): qualquer um pode chamar, com qualquer coisa.
@@ -41,17 +43,29 @@ const hit = async (key: string): Promise<number> => {
   return row.hits;
 };
 
+/** HMAC da rede de quem chama. As exclusões contam numa chave à parte das criações. */
+const networkKey = async (scope: "create" | "delete"): Promise<string> => {
+  const network = networkOf(clientIp(await headers()) ?? "sem-ip");
+  return createHmac("sha256", secret)
+    .update(scope === "create" ? network : `delete:${network}`)
+    .digest("base64url");
+};
+
 const underLimit = async (): Promise<boolean> => {
   if (process.env.GIFT_RATE_LIMIT === "off") return true;
-  const network = networkOf(clientIp(await headers()) ?? "sem-ip");
-  const key = createHmac("sha256", secret).update(network).digest("base64url");
-  if ((await hit(key)) > STORE_LIMITS.perHour) return false;
+  if ((await hit(await networkKey("create"))) > STORE_LIMITS.perHour) return false;
   return (await hit(ALL_KEY)) <= STORE_LIMITS.allPerHour;
+};
+
+const underDeleteLimit = async (): Promise<boolean> => {
+  if (process.env.GIFT_RATE_LIMIT === "off") return true;
+  return (await hit(await networkKey("delete"))) <= STORE_LIMITS.deletesPerHour;
 };
 
 export async function createGift(input: unknown): Promise<CreateGiftResult> {
   const sealed = parseSealed(input);
-  if (!sealed) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
+  const deleteToken = typeof input === "object" && input !== null ? (input as Record<string, unknown>).deleteToken : null;
+  if (!sealed || !isDeleteToken(deleteToken)) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
 
   try {
     if (!(await underLimit())) {
@@ -62,6 +76,7 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
     await db.insert(gifts).values({
       id,
       ...sealed,
+      deleteTokenHash: await hashDeleteToken(deleteToken),
       expiresAt: sql`now() + make_interval(days => ${STORE_LIMITS.days})`,
     });
 
@@ -73,5 +88,25 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
   } catch (error) {
     console.error(error);
     return { ok: false, error: "Não deu para guardar a flor agora. Tente de novo em instantes." };
+  }
+}
+
+/** Apaga a flor de vez, se o token for o que o navegador de quem enviou guardou. */
+export async function deleteGift(id: unknown, token: unknown): Promise<DeleteGiftResult> {
+  if (!isGiftId(id) || !isDeleteToken(token)) return { ok: false, error: "Este pedido para apagar não está completo." };
+
+  try {
+    if (!(await underDeleteLimit())) {
+      return { ok: false, error: "Muitos pedidos em pouco tempo. Espere um pouco e tente de novo." };
+    }
+    const deleted = await db
+      .delete(gifts)
+      .where(and(eq(gifts.id, id), eq(gifts.deleteTokenHash, await hashDeleteToken(token))))
+      .returning({ id: gifts.id });
+    if (deleted.length === 0) return { ok: false, error: "Esta flor já foi apagada ou venceu." };
+    return { ok: true };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: "Não deu para apagar a flor agora. Tente de novo em instantes." };
   }
 }

@@ -70,7 +70,7 @@ Escolha uma flor, escreva para quem é e envie um link curto. Quem abre vê a fl
 <img src="docs/assets/f-04.svg" alt="Cifrado no aparelho: A flor é cifrada no navegador com AES-GCM. O banco guarda só o texto cifrado; a chave vai depois do #, que nunca chega ao servidor." width="49%" />
 <br />
 <img src="docs/assets/f-05.svg" alt="Convite antes da flor: Quem recebe vê “Ana, chegou uma flor pra você” e um botão para abrir. A flor nasce ao tocar, e dá para ver nascer de novo." width="49%" />
-<img src="docs/assets/f-06.svg" alt="Compartilhar fácil: Copiar o link, abrir o WhatsApp com tudo pronto ou usar a folha de compartilhar do celular." width="49%" />
+<img src="docs/assets/f-06.svg" alt="Compartilhar fácil: Copiar o link ou enviar pela folha de compartilhar do celular (WhatsApp incluído); sem ela, o WhatsApp abre com tudo pronto. Quem enviou pode apagar a flor." width="49%" />
 <br />
 <img src="docs/assets/f-07.svg" alt="Landing com o porquê do projeto: Uma página sobre usar tecnologia para deixar o dia de alguém mais bonito, com como funciona, perguntas e prints gerados pelo E2E." width="49%" />
 <img src="docs/assets/f-08.svg" alt="Claro, escuro e acessível: Orvalho e Jardim à noite, teclado em tudo, leitor de tela e respeito a quem prefere menos movimento." width="49%" />
@@ -194,12 +194,14 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 2. Só o texto cifrado e o IV vão para o servidor, que guarda os dois no Postgres com um código aleatório de 10 letras, válido por 90 dias.
 3. O link é `/app/f/<código>#<chave>`. O que vem depois do `#` nunca sai do navegador: não chega ao servidor, ao banco nem aos logs.
 4. Quem recebe abre o link, o navegador busca o texto cifrado pelo código e decifra com a chave do `#`.
+5. Para quem enviou poder apagar a flor sem conta, o navegador sorteia também um token de exclusão. O servidor guarda só o SHA-256 dele; o token fica no `localStorage` de quem enviou (`mimoflor:sent-gifts:v1`), e a ação `deleteGift(id, token)` apaga a flor se o hash bater.
 
 | Peça | Onde fica |
 |---|---|
 | Nome e bilhete | Só dentro do texto cifrado |
 | Texto cifrado e IV | Banco (Neon, São Paulo), por 90 dias |
 | Chave | Só no link, depois do `#` |
+| Token de exclusão | No navegador de quem enviou; no banco, só o SHA-256 |
 | IP de quem cria | Nunca: só um HMAC, para limitar 30 flores por hora |
 
 ### 🧩 Como adicionar uma nova flor

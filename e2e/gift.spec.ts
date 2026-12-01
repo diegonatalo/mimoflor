@@ -109,3 +109,38 @@ test("nome e bilhete com palavra longa não criam rolagem horizontal no celular"
   expect(await noHorizontalScroll(other)).toBe(true);
   await context.close();
 });
+
+test("quem enviou apaga a flor e o link passa a dizer que ela não existe", async ({ page, browser }) => {
+  const link = await createFlower(page, { to: "Duda" });
+
+  await page.getByRole("button", { name: "Apagar esta flor" }).click();
+  await expect(page.getByRole("group", { name: "Apagar esta flor de vez?" })).toBeVisible();
+  await page.getByRole("button", { name: "Sim, apagar" }).click();
+  await expect(title(page, "A flor foi apagada")).toBeVisible();
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(title(other, "Esta flor não está mais aqui")).toBeVisible();
+  await context.close();
+});
+
+test("só o navegador de quem enviou vê como apagar a flor pelo link", async ({ page, browser }) => {
+  const link = await createFlower(page, { to: "Edu" });
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(title(other, "chegou uma flor pra você")).toBeVisible();
+  await expect(other.getByRole("button", { name: "Apagar esta flor" })).toHaveCount(0);
+  await context.close();
+
+  // quem enviou abre o próprio link depois, no mesmo navegador, e apaga dali
+  await page.goto(link);
+  await page.reload();
+  await page.getByRole("button", { name: "Apagar esta flor" }).click();
+  await page.getByRole("button", { name: "Sim, apagar" }).click();
+  await expect(title(page, "A flor foi apagada")).toBeVisible();
+  await page.reload();
+  await expect(title(page, "Esta flor não está mais aqui")).toBeVisible();
+});

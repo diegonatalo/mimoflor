@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Mark } from "@/components/brand";
+import { DeleteGift } from "@/components/delete-gift";
 import { Flower } from "@/components/flower";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ReplayIcon } from "@/components/icons";
 import { EYEBROW, PRIMARY_BUTTON, QUIET_BUTTON } from "@/components/ui";
 import { useLocationHash, useReducedMotion } from "@/hooks/use-browser";
+import { useDeleteToken } from "@/hooks/use-sent-gifts";
 import { cn } from "@/lib/cn";
 import { BLOOM_SECONDS } from "@/lib/flowers";
 import type { Gift } from "@/lib/gift";
@@ -17,9 +19,12 @@ import { openGift, type Sealed } from "@/lib/gift-crypto";
 type Opened = { key: string; gift: Gift | null };
 
 /** Quem recebe: decifra com a chave do `#`, mostra o convite e, ao tocar, a flor nasce. */
-export const ReceivedGift = ({ sealed }: { sealed: Sealed }) => {
+export const ReceivedGift = ({ id, sealed }: { id: string; sealed: Sealed }) => {
   const key = useLocationHash();
   const [opened, setOpened] = useState<Opened | null>(null);
+  // só existe no navegador de quem enviou a flor
+  const deleteToken = useDeleteToken(id);
+  const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
     if (!key) return;
@@ -32,6 +37,9 @@ export const ReceivedGift = ({ sealed }: { sealed: Sealed }) => {
     };
   }, [sealed, key]);
 
+  if (deleted) {
+    return <Problem focus title="A flor foi apagada" text="Quem abrir o link agora vai ver que ela não está mais aqui." />;
+  }
   if (!key) {
     return <Problem title="Este link está incompleto" text="Falta o final do endereço, onde fica a chave da flor. Peça para enviarem o link inteiro de novo." />;
   }
@@ -39,7 +47,13 @@ export const ReceivedGift = ({ sealed }: { sealed: Sealed }) => {
   if (!opened.gift) {
     return <Problem title="Não deu para abrir esta flor" text="O link pode ter sido cortado no caminho. Peça para enviarem de novo, inteiro." />;
   }
-  return <GiftReveal gift={opened.gift} />;
+  const senderTools = deleteToken && (
+    <div className="mt-4 flex flex-col items-center gap-1 border-t border-line pt-3">
+      <p className="text-[13px] text-muted">Você enviou esta flor deste aparelho.</p>
+      <DeleteGift id={id} token={deleteToken} onDeleted={() => setDeleted(true)} />
+    </div>
+  );
+  return <GiftReveal gift={opened.gift} senderTools={senderTools} />;
 };
 
 /** No convite, o topo não mostra a marca: a surpresa é a flor. */
@@ -66,19 +80,28 @@ const Opening = () => (
   </Shell>
 );
 
-const Problem = ({ title, text }: { title: string; text: string }) => (
-  <Shell brand>
-    <div className="flex flex-1 flex-col items-center justify-center gap-3">
-      <h1 className="font-serif text-[34px] font-medium leading-tight tracking-[-0.01em]">{title}</h1>
-      <p className="max-w-[300px] text-base leading-normal text-muted">{text}</p>
-      <Link href="/app" className={cn(PRIMARY_BUTTON, "mt-5 w-full")}>
-        Criar uma flor
-      </Link>
-    </div>
-  </Shell>
-);
+const Problem = ({ title, text, focus = false }: { title: string; text: string; focus?: boolean }) => {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // depois de apagar, o foco (que estava no botão que sumiu) vai para o aviso
+  useEffect(() => {
+    if (focus) heading.current?.focus();
+  }, [focus]);
+  return (
+    <Shell brand>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3">
+        <h1 ref={heading} tabIndex={-1} className="font-serif text-[34px] font-medium leading-tight tracking-[-0.01em] focus:outline-none">
+          {title}
+        </h1>
+        <p className="max-w-[300px] text-base leading-normal text-muted">{text}</p>
+        <Link href="/app" className={cn(PRIMARY_BUTTON, "mt-5 w-full")}>
+          Criar uma flor
+        </Link>
+      </div>
+    </Shell>
+  );
+};
 
-const GiftReveal = ({ gift }: { gift: Gift }) => {
+const GiftReveal = ({ gift, senderTools }: { gift: Gift; senderTools: ReactNode }) => {
   const [open, setOpen] = useState(false);
   const [bloom, setBloom] = useState(0);
   const [noteShown, setNoteShown] = useState(false);
@@ -134,6 +157,7 @@ const GiftReveal = ({ gift }: { gift: Gift }) => {
           </p>
         </div>
         <p className="text-[13px] text-muted">Enviado com o Mimoflor</p>
+        {senderTools}
       </Shell>
     );
   }
@@ -176,6 +200,7 @@ const GiftReveal = ({ gift }: { gift: Gift }) => {
           <ReplayIcon /> Ver nascer de novo
         </button>
       </div>
+      {senderTools}
     </Shell>
   );
 };

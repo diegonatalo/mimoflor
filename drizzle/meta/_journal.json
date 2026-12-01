@@ -8,6 +8,13 @@
       "when": 1795625364731,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796086364070,
+      "tag": "0001_add_gift_delete_token_hash",
+      "breakpoints": true
     }
   ]
 }

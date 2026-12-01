@@ -24,5 +24,5 @@ export default async function ReceivedPage({ params }: PageProps) {
   await connection();
   const sealed = await getSealedGift(id);
   if (!sealed) notFound();
-  return <ReceivedGift sealed={sealed} />;
+  return <ReceivedGift id={id} sealed={sealed} />;
 }

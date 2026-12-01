@@ -2,8 +2,15 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReceivedGift } from "@/components/received/received-gift";
+import { rememberSentGift } from "@/hooks/use-sent-gifts";
+import { deleteGift } from "@/lib/data/actions";
+import { newDeleteToken } from "@/lib/delete-token";
 import type { Gift } from "@/lib/gift";
 import { sealGift } from "@/lib/gift-crypto";
+
+vi.mock("@/lib/data/actions", () => ({ deleteGift: vi.fn() }));
+
+const ID = "abcDEF1234";
 
 const GIFT: Gift = {
   flower: { kind: "lily", color: "red" },
@@ -14,7 +21,7 @@ const GIFT: Gift = {
 const openWith = async (gift: Gift, hash?: (key: string) => string) => {
   const { key, ...sealed } = await sealGift(gift);
   window.location.hash = hash ? hash(key) : key;
-  render(<ReceivedGift sealed={sealed} />);
+  render(<ReceivedGift id={ID} sealed={sealed} />);
 };
 
 const reduceMotion = (reduce: boolean) =>
@@ -26,7 +33,32 @@ const reduceMotion = (reduce: boolean) =>
 describe("ReceivedGift", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(deleteGift).mockReset();
+    localStorage.clear();
     window.location.hash = "";
+  });
+
+  it("quem recebe não vê a opção de apagar", async () => {
+    reduceMotion(false);
+    await openWith(GIFT);
+    expect(await screen.findByRole("heading", { name: "chegou uma flor pra você" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apagar esta flor" })).not.toBeInTheDocument();
+  });
+
+  it("quem enviou, neste navegador, consegue apagar a flor pelo próprio link", async () => {
+    reduceMotion(false);
+    vi.mocked(deleteGift).mockResolvedValue({ ok: true });
+    const token = newDeleteToken();
+    rememberSentGift(ID, token);
+    const user = userEvent.setup();
+    await openWith(GIFT);
+
+    await user.click(await screen.findByRole("button", { name: "Apagar esta flor" }));
+    await user.click(screen.getByRole("button", { name: "Sim, apagar" }));
+
+    expect(deleteGift).toHaveBeenCalledWith(ID, token);
+    expect(await screen.findByRole("heading", { name: "A flor foi apagada" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Apagar esta flor" })).not.toBeInTheDocument();
   });
 
   it("mostra o convite e, ao tocar, a flor e a mensagem", async () => {

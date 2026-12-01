@@ -5,7 +5,9 @@ import { useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Flower } from "@/components/flower";
 import { INITIAL_DRAFT, choiceOf, giftFromDraft, type Draft } from "@/lib/creator";
+import { rememberSentGift } from "@/hooks/use-sent-gifts";
 import { createGift } from "@/lib/data/actions";
+import { newDeleteToken } from "@/lib/delete-token";
 import { flowerName } from "@/lib/flowers";
 import type { Gift } from "@/lib/gift";
 import { sealGift } from "@/lib/gift-crypto";
@@ -13,7 +15,7 @@ import { giftUrl } from "@/lib/share";
 import { FlowerForm } from "./flower-form";
 import { SharePanel } from "./share-panel";
 
-type Sent = { gift: Gift; link: string };
+type Sent = { gift: Gift; link: string; id: string; deleteToken: string };
 
 /** Tela do app: monta a flor, cifra no aparelho, guarda e mostra o link. */
 export const Creator = () => {
@@ -31,9 +33,13 @@ export const Creator = () => {
     try {
       const gift = giftFromDraft(draft);
       const { key, ...sealed } = await sealGift(gift);
-      const result = await createGift(sealed);
-      if (result.ok) setSent({ gift, link: giftUrl(window.location.origin, result.id, key) });
-      else setError(result.error);
+      // só quem tem este token consegue apagar a flor depois; o servidor guarda só o hash dele
+      const deleteToken = newDeleteToken();
+      const result = await createGift({ ...sealed, deleteToken });
+      if (result.ok) {
+        rememberSentGift(result.id, deleteToken);
+        setSent({ gift, link: giftUrl(window.location.origin, result.id, key), id: result.id, deleteToken });
+      } else setError(result.error);
     } catch {
       setError("Não deu para enviar agora. Confira a internet e tente de novo.");
     } finally {
@@ -50,10 +56,18 @@ export const Creator = () => {
       </AppHeader>
       <main id="conteudo" className="flex flex-1 flex-col lg:justify-center">
         {sent ? (
-          <SharePanel gift={sent.gift} link={sent.link} onBack={() => setSent(null)} onRestart={() => {
+          <SharePanel
+            key={sent.id}
+            gift={sent.gift}
+            link={sent.link}
+            id={sent.id}
+            deleteToken={sent.deleteToken}
+            onBack={() => setSent(null)}
+            onRestart={() => {
               setSent(null);
               setDraft(INITIAL_DRAFT);
-            }} />
+            }}
+          />
         ) : (
           <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-5 pb-8 lg:flex-row lg:justify-center lg:gap-12 lg:pb-12">
             <section aria-label="Prévia da flor" className="relative flex flex-col items-center gap-2.5 lg:flex-1">
