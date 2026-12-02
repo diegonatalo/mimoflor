@@ -15,6 +15,23 @@ describe("rateLimitKey", () => {
     expect(rateLimitKey("segredo", "203.0.113.8", "create")).not.toBe(key);
     expect(rateLimitKey("outro", "203.0.113.7", "create")).not.toBe(key);
     expect(rateLimitKey("segredo", "203.0.113.7", "delete")).not.toBe(key);
+    expect(rateLimitKey("segredo", "203.0.113.7", "create-day")).not.toBe(key);
+    expect(rateLimitKey("segredo", "203.0.113.7", "create-block-day")).not.toBe(key);
+  });
+
+  it("a chave do dia por bloco junta o /24 do IPv4 e o /48 do IPv6", () => {
+    expect(rateLimitKey("segredo", "203.0.113.7", "create-block-day")).toBe(
+      rateLimitKey("segredo", "203.0.113.200", "create-block-day"),
+    );
+    expect(rateLimitKey("segredo", "203.0.113.7", "create-day")).not.toBe(
+      rateLimitKey("segredo", "203.0.113.200", "create-day"),
+    );
+    expect(rateLimitKey("segredo", "2001:db8:1:2::1", "create-block-day")).toBe(
+      rateLimitKey("segredo", "2001:db8:1:ffff::1", "create-block-day"),
+    );
+    expect(rateLimitKey("segredo", "2001:db8:1:2::1", "create-block-day")).not.toBe(
+      rateLimitKey("segredo", "2001:db8:2:2::1", "create-block-day"),
+    );
   });
 
   it("conta a faixa /64 do IPv6 como uma rede só", () => {

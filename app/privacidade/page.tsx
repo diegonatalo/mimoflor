@@ -36,9 +36,11 @@ const sections: LegalSection[] = [
           {STORE_LIMITS.days} dias, ou antes, se você apagar a flor.
         </li>
         <li>
-          <strong>Uma contagem por IP.</strong> Para evitar abuso, contamos quantas flores saem de cada endereço IP por
-          hora. O IP não é guardado: vira um código embaralhado (HMAC) que não dá para desfazer. A contagem some um dia
-          depois (legítimo interesse: segurança do serviço).
+          <strong>Uma contagem por rede.</strong> Para evitar abuso, contamos quantas flores e quantos pedidos para apagar
+          saem de cada rede (o endereço IPv4, ou a faixa do IPv6) por hora, quantas flores saem dela e da faixa maior em
+          volta dela por dia, e quantas flores o site todo recebe por hora. O IP não é guardado: vira um código embaralhado
+          (HMAC) que não dá para desfazer. Cada contagem é apagada na limpeza seguinte, um dia depois de vencer (legítimo
+          interesse: segurança do serviço).
         </li>
         <li>
           <strong>As flores que você enviou</strong>, no seu navegador (com o nome <code>{SENT_GIFTS_KEY}</code>): para cada
@@ -93,7 +95,7 @@ const sections: LegalSection[] = [
         </li>
         <li>
           <strong>Neon</strong>: banco de dados Postgres, em São Paulo, onde ficam a flor cifrada, o código do token de
-          exclusão e a contagem por IP.
+          exclusão e a contagem por rede.
         </li>
         <li>
           <strong>O app que você escolher para enviar o link</strong>, como o WhatsApp (Meta): recebe o link completo, com a
@@ -135,7 +137,7 @@ export default function PrivacyPage() {
       <LegalPage
         title="Privacidade"
         summary={`Resumo: o ${SITE_NAME} não tem conta nem cookies. A flor é cifrada no seu aparelho, guardada por ${STORE_LIMITS.days} dias, e só quem tem o link consegue ler.`}
-        updatedAt="2026-11-30"
+        updatedAt="2026-12-02"
         sections={sections}
       />
     </LegalLayout>

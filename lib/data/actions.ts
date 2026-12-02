@@ -1,7 +1,7 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { clientIp } from "@/lib/client-ip";
 import { db } from "@/lib/db";
@@ -16,43 +16,56 @@ export type DeleteGiftResult = { ok: true } | { ok: false; error: string };
 
 /*
  * Ação pública (não há contas): qualquer um pode chamar, com qualquer coisa.
- * Ela só aceita um presente cifrado dentro dos limites e conta quantos cada IP
- * cria por hora. O IP vira um HMAC antes de chegar ao banco.
+ * Ela só aceita um presente cifrado dentro dos limites, conta quantos cada rede
+ * cria por hora e por dia (e cada bloco por dia) e não deixa o banco passar de
+ * STORE_LIMITS.stored flores vivas. O IP vira um HMAC antes de chegar ao banco.
  */
 
 // Em produção o build para sem RATE_LIMIT_SECRET (conferido em lib/data/queries.ts, que o build
 // carrega). No computador e no CI, sem ele, cada servidor sorteia o seu.
 const secret = process.env.RATE_LIMIT_SECRET || randomBytes(32).toString("hex");
 
-/** Soma uma flor na contagem da chave, numa operação só, e devolve o total da hora. */
-const hit = async (key: string): Promise<number> => {
+/** Soma uma flor na contagem da chave, numa operação só, e devolve o total da janela (em horas). */
+const hit = async (key: string, hours: number): Promise<number> => {
   const expired = sql`${rateLimits.resetAt} < now()`;
+  const window = sql`now() + make_interval(hours => ${hours})`;
   const [row] = await db
     .insert(rateLimits)
-    .values({ key, hits: 1, resetAt: sql`now() + interval '1 hour'` })
+    .values({ key, hits: 1, resetAt: window })
     .onConflictDoUpdate({
       target: rateLimits.key,
       set: {
         hits: sql`case when ${expired} then 1 else ${rateLimits.hits} + 1 end`,
-        resetAt: sql`case when ${expired} then now() + interval '1 hour' else ${rateLimits.resetAt} end`,
+        resetAt: sql`case when ${expired} then ${window} else ${rateLimits.resetAt} end`,
       },
     })
     .returning({ hits: rateLimits.hits });
   return row.hits;
 };
 
-/** HMAC da rede de quem chama (lib/rate-limit.ts). */
+/** HMAC da rede (ou do bloco) de quem chama (lib/rate-limit.ts). */
 const networkKey = async (scope: RateLimitScope): Promise<string> => rateLimitKey(secret, clientIp(await headers()), scope);
 
-const underLimit = async (): Promise<boolean> => {
-  if (process.env.GIFT_RATE_LIMIT === "off") return true;
-  if ((await hit(await networkKey("create"))) > STORE_LIMITS.perHour) return false;
-  return (await hit(ALL_KEY)) <= STORE_LIMITS.allPerHour;
+const TOO_MANY = "Muitas flores em pouco tempo. Espere um pouco e tente de novo.";
+const TOO_MANY_TODAY = "Muitas flores saíram desta rede hoje. Tente de novo amanhã.";
+const FULL = "O jardim está cheio agora e não cabe mais nenhuma flor. Tente de novo mais tarde.";
+
+/**
+ * Confere os limites de ritmo, do mais estreito ao mais largo, e para no primeiro estourado
+ * (assim quem passou do limite da hora não gasta o do dia nem o do site). `null` quando cabe.
+ */
+const overLimit = async (): Promise<string | null> => {
+  if (process.env.GIFT_RATE_LIMIT === "off") return null;
+  if ((await hit(await networkKey("create"), 1)) > STORE_LIMITS.perHour) return TOO_MANY;
+  if ((await hit(await networkKey("create-day"), 24)) > STORE_LIMITS.perDay) return TOO_MANY_TODAY;
+  if ((await hit(await networkKey("create-block-day"), 24)) > STORE_LIMITS.blockPerDay) return TOO_MANY_TODAY;
+  if ((await hit(ALL_KEY, 1)) > STORE_LIMITS.allPerHour) return TOO_MANY;
+  return null;
 };
 
 const underDeleteLimit = async (): Promise<boolean> => {
   if (process.env.GIFT_RATE_LIMIT === "off") return true;
-  return (await hit(await networkKey("delete"))) <= STORE_LIMITS.deletesPerHour;
+  return (await hit(await networkKey("delete"), 1)) <= STORE_LIMITS.deletesPerHour;
 };
 
 export async function createGift(input: unknown): Promise<CreateGiftResult> {
@@ -61,9 +74,12 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
   if (!sealed || !isDeleteToken(deleteToken)) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
 
   try {
-    if (!(await underLimit())) {
-      return { ok: false, error: "Muitas flores em pouco tempo. Espere um pouco e tente de novo." };
-    }
+    const refused = await overLimit();
+    if (refused) return { ok: false, error: refused };
+
+    // faxina: links vencidos e contagens antigas saem do banco
+    await db.delete(gifts).where(lt(gifts.expiresAt, sql`now()`));
+    await db.delete(rateLimits).where(lt(rateLimits.resetAt, sql`now() - interval '1 day'`));
 
     const id = newGiftId();
     await db.insert(gifts).values({
@@ -73,9 +89,17 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
       expiresAt: sql`now() + make_interval(days => ${STORE_LIMITS.days})`,
     });
 
-    // faxina: links vencidos e contagens antigas saem do banco
-    await db.delete(gifts).where(lt(gifts.expiresAt, sql`now()`));
-    await db.delete(rateLimits).where(lt(rateLimits.resetAt, sql`now() - interval '1 day'`));
+    // Teto do volume: a flor entra primeiro e conta depois, já com as que outros pedidos
+    // gravaram ao mesmo tempo. Se passou do teto, ela sai de novo. Duas flores simultâneas na
+    // última vaga podem sair as duas, mas o banco nunca fica acima do teto.
+    const [{ alive }] = await db
+      .select({ alive: sql<number>`count(*)::int` })
+      .from(gifts)
+      .where(gt(gifts.expiresAt, sql`now()`));
+    if (alive > STORE_LIMITS.stored) {
+      await db.delete(gifts).where(eq(gifts.id, id));
+      return { ok: false, error: FULL };
+    }
 
     return { ok: true, id };
   } catch (error) {
