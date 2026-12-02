@@ -1,19 +1,35 @@
 import { createHmac } from "node:crypto";
-import { networkOf } from "@/lib/client-ip";
+import { blockOf, networkOf } from "@/lib/client-ip";
 
-/** O que cada chave conta: flores criadas ou pedidos para apagar. */
-export type RateLimitScope = "create" | "delete";
+/**
+ * O que cada chave conta: flores criadas por hora na rede (`create`), por dia na rede
+ * (`create-day`) e por dia no bloco em volta dela (`create-block-day`), e pedidos para apagar
+ * por hora na rede (`delete`).
+ */
+export type RateLimitScope = "create" | "create-day" | "create-block-day" | "delete";
 
 /** Chave do site todo: não é HMAC de IP nenhum, então nunca colide com a de um IP. */
 export const ALL_KEY = "all";
 
-/**
- * Chave da contagem de quem pediu: HMAC da rede (IPv4 inteiro ou faixa /64 do IPv6), para o
- * IP nunca chegar ao banco. As exclusões contam numa chave à parte das criações.
- */
-export const rateLimitKey = (secret: string, ip: string | null, scope: RateLimitScope): string => {
-  const network = networkOf(ip ?? "sem-ip");
-  return createHmac("sha256", secret)
-    .update(scope === "create" ? network : `delete:${network}`)
-    .digest("base64url");
+/** O texto que vira HMAC: a rede (IPv4 inteiro ou /64) ou o bloco (/24 ou /48), com o escopo. */
+const subject = (ip: string, scope: RateLimitScope): string => {
+  switch (scope) {
+    case "create":
+      return networkOf(ip);
+    case "create-day":
+      return `day:${networkOf(ip)}`;
+    case "create-block-day":
+      return `block-day:${blockOf(ip)}`;
+    case "delete":
+      return `delete:${networkOf(ip)}`;
+  }
 };
+
+/**
+ * Chave da contagem de quem pediu: HMAC da rede ou do bloco, para o IP nunca chegar ao banco.
+ * Cada escopo conta numa chave à parte.
+ */
+export const rateLimitKey = (secret: string, ip: string | null, scope: RateLimitScope): string =>
+  createHmac("sha256", secret)
+    .update(subject(ip ?? "sem-ip", scope))
+    .digest("base64url");

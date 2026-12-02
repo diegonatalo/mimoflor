@@ -12,4 +12,13 @@
 | Texto cifrado e IV | Banco (Neon, São Paulo), por 90 dias |
 | Chave | Só no link, depois do `#` |
 | Token de exclusão | No navegador de quem enviou; no banco, só o SHA-256 |
-| IP de quem cria | Nunca: só um HMAC, para limitar 30 flores por hora |
+| IP de quem cria | Nunca: só um HMAC, para os limites abaixo |
+
+Limites de quem cria (`STORE_LIMITS` em `lib/sealed.ts`):
+
+| Limite | Valor |
+|---|---|
+| Por rede (IPv4 ou faixa /64 do IPv6) | 30 flores por hora e 100 por dia |
+| Por bloco (/24 do IPv4 ou /48 do IPv6) | 300 flores por dia |
+| Site todo | 1000 flores por hora |
+| Flores vivas no banco | 40 mil (a maior ocupa cerca de 4,5 KB: uns 180 MB, com folga nos 0,5 GB do plano gratuito do Neon). Cheio, a criação é recusada com um aviso até alguma vencer ou ser apagada |

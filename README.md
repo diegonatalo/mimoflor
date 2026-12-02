@@ -129,7 +129,7 @@ Veja [`.env.example`](.env.example).
 |---|---|---|
 | `DATABASE_URL` | Postgres (Neon) com pooling, usado pelo app. No computador, o nome do banco precisa terminar em `_dev`. | O app não guarda flores |
 | `DATABASE_URL_UNPOOLED` | Conexão direta, usada pelas migrações. | Usa a `DATABASE_URL` |
-| `RATE_LIMIT_SECRET` | Chave do HMAC que embaralha o IP na contagem de flores por hora. Uma diferente por ambiente. | Cada servidor sorteia a sua |
+| `RATE_LIMIT_SECRET` | Chave do HMAC que embaralha o IP na contagem de flores e de pedidos para apagar. Uma diferente por ambiente. Obrigatória em produção. | No computador e no CI, cada servidor sorteia a sua; no deploy de produção, o build falha |
 | `NEXT_PUBLIC_SITE_URL` | URL pública do site, para Open Graph, robots e sitemap. Sem barra no final. | Usa `https://mimoflor.vercel.app` |
 
 ### 🧪 Testes
@@ -139,7 +139,7 @@ pnpm test        # Vitest
 pnpm test:e2e    # Playwright, contra o build de produção e o Postgres
 ```
 
-O Vitest cobre a cifragem (abre com a chave certa, recusa chave errada e texto adulterado), a validação do presente e do que o servidor guarda, o código curto, a geometria das flores, a tela de criação (bilhete surpresa, envio só do texto cifrado) e a de quem recebe (convite, bilhete depois da flor, link sem chave). Contra o Postgres do CI, ele também confere as ações com o limite de flores ligado (por IP, por faixa /64, o teto do site, a virada da hora e a faxina), que o E2E deixa desligado.
+O Vitest cobre a cifragem (abre com a chave certa, recusa chave errada e texto adulterado), a validação do presente e do que o servidor guarda, o código curto, a geometria das flores, a tela de criação (bilhete surpresa, envio só do texto cifrado) e a de quem recebe (convite, bilhete depois da flor, link sem chave). Contra o Postgres do CI, ele também confere as ações com o limite de flores ligado (por IP e faixa /64 por hora e por dia, por bloco /24 e /48 por dia, o teto do site por hora, o teto de flores vivas, a virada da janela e a faxina), que o E2E deixa desligado.
 
 O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor. No CI, roda contra um Postgres descartável.
 
@@ -173,7 +173,7 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 │   ├── sealed.ts                o que o servidor aceita guardar e por quanto tempo
 │   ├── flowers.ts               catálogo das flores e tempo de abrir
 │   ├── flower-geometry.ts       contas dos desenhos (sementes, florzinhas, estames)
-│   ├── data/actions.ts          guarda a flor cifrada e limita por hora
+│   ├── data/actions.ts          guarda a flor cifrada, com limites por rede e teto do banco
 │   ├── data/queries.ts          lê a flor cifrada de um código
 │   └── db/                      schema e conexão (Drizzle + pg)
 ├── drizzle/                     migrações
@@ -202,7 +202,16 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 | Texto cifrado e IV | Banco (Neon, São Paulo), por 90 dias |
 | Chave | Só no link, depois do `#` |
 | Token de exclusão | No navegador de quem enviou; no banco, só o SHA-256 |
-| IP de quem cria | Nunca: só um HMAC, para limitar 30 flores por hora |
+| IP de quem cria | Nunca: só um HMAC, para os limites abaixo |
+
+Limites de quem cria (`STORE_LIMITS` em `lib/sealed.ts`):
+
+| Limite | Valor |
+|---|---|
+| Por rede (IPv4 ou faixa /64 do IPv6) | 30 flores por hora e 100 por dia |
+| Por bloco (/24 do IPv4 ou /48 do IPv6) | 300 flores por dia |
+| Site todo | 1000 flores por hora |
+| Flores vivas no banco | 40 mil (a maior ocupa cerca de 4,5 KB: uns 180 MB, com folga nos 0,5 GB do plano gratuito do Neon). Cheio, a criação é recusada com um aviso até alguma vencer ou ser apagada |
 
 ### 🧩 Como adicionar uma nova flor
 
@@ -215,7 +224,7 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 Publicado na [Vercel](https://vercel.com), só a partir da `main`. O banco vem da integração Neon da Vercel. O script `vercel-build` roda `drizzle-kit migrate` antes do `next build`, então as migrações sobem junto com o deploy.
 
 > [!IMPORTANT]
-> Defina `RATE_LIMIT_SECRET` na Vercel (um valor diferente por ambiente). Sem ele, cada instância sorteia a sua chave e o limite de flores por hora passa a contar separado.
+> Defina `RATE_LIMIT_SECRET` na Vercel (um valor diferente por ambiente). Sem ele, o build de produção para. Vale também ligar o alerta de uso de armazenamento no Neon.
 
 ### 🧭 Próximos passos
 

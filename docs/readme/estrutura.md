@@ -18,7 +18,7 @@
 │   ├── sealed.ts                o que o servidor aceita guardar e por quanto tempo
 │   ├── flowers.ts               catálogo das flores e tempo de abrir
 │   ├── flower-geometry.ts       contas dos desenhos (sementes, florzinhas, estames)
-│   ├── data/actions.ts          guarda a flor cifrada e limita por hora
+│   ├── data/actions.ts          guarda a flor cifrada, com limites por rede e teto do banco
 │   ├── data/queries.ts          lê a flor cifrada de um código
 │   └── db/                      schema e conexão (Drizzle + pg)
 ├── drizzle/                     migrações

@@ -9,6 +9,7 @@ import * as schema from "@/lib/db/schema";
 import { newDeleteToken } from "@/lib/delete-token";
 import { assertDevDatabase } from "@/lib/dev-database";
 import { newGiftId } from "@/lib/gift-id";
+import { type RateLimitScope, rateLimitKey } from "@/lib/rate-limit";
 import { STORE_LIMITS } from "@/lib/sealed";
 
 /*
@@ -22,6 +23,8 @@ import { STORE_LIMITS } from "@/lib/sealed";
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 const testSchema = `actions_test_${Date.now().toString(36)}`;
 
+// segredo fixo, para o teste saber qual é a chave de cada contagem (lido no import das ações)
+const SECRET = vi.hoisted(() => (process.env.RATE_LIMIT_SECRET = "segredo-do-teste"));
 const shared = vi.hoisted(() => ({ db: null as unknown as object, ip: "203.0.113.1" }));
 
 // `db` aponta para a conexão do teste, aberta só no beforeAll
@@ -48,6 +51,10 @@ const migrations = () =>
 const sealed = () => ({ iv: "a".repeat(16), ciphertext: "b".repeat(40), deleteToken: newDeleteToken() });
 
 const TOO_MANY = "Muitas flores em pouco tempo. Espere um pouco e tente de novo.";
+const TOO_MANY_TODAY = "Muitas flores saíram desta rede hoje. Tente de novo amanhã.";
+const FULL = "O jardim está cheio agora e não cabe mais nenhuma flor. Tente de novo mais tarde.";
+
+const keyOf = (scope: RateLimitScope, ip = shared.ip) => rateLimitKey(SECRET, ip, scope);
 
 describe.skipIf(!url)("ações das flores (limite ligado)", () => {
   const client = new Client({ connectionString: url });
@@ -70,16 +77,24 @@ describe.skipIf(!url)("ações das flores (limite ligado)", () => {
     await client.end();
   });
 
-  // cada teste fala de um IP novo
+  /** Põe a contagem da chave num valor, como se as flores já tivessem saído. */
+  const setHits = (key: string, hits: number) => client.query(`UPDATE rate_limits SET hits = $1 WHERE key = $2`, [hits, key]);
+
+  // cada teste fala de um IP novo, num bloco /24 só dele
   beforeEach(() => {
     vi.stubEnv("GIFT_RATE_LIMIT", "");
     ipCount += 1;
-    shared.ip = `198.51.100.${ipCount}`;
+    shared.ip = `198.51.${100 + ipCount}.1`;
   });
 
   it(`aceita ${STORE_LIMITS.perHour} flores do mesmo IP por hora e recusa a seguinte`, async () => {
     for (let i = 0; i < STORE_LIMITS.perHour; i++) expect(await createGift(sealed())).toMatchObject({ ok: true });
     expect(await createGift(sealed())).toEqual({ ok: false, error: TOO_MANY });
+
+    // a recusa da hora não gastou o limite do dia
+    expect(await rows(`SELECT hits FROM rate_limits WHERE key = '${keyOf("create-day")}'`)).toEqual([
+      { hits: STORE_LIMITS.perHour },
+    ]);
 
     // outro IP tem a sua própria conta
     shared.ip = "192.0.2.200";
@@ -103,10 +118,16 @@ describe.skipIf(!url)("ações das flores (limite ligado)", () => {
 
     await client.query(`UPDATE rate_limits SET reset_at = now() - interval '1 second'`);
     expect(await createGift(sealed())).toMatchObject({ ok: true });
-    // a chave do IP e a do site todo recomeçaram, com uma janela nova de uma hora
-    expect(await rows(`SELECT hits, reset_at = now() + interval '1 hour' AS fresh FROM rate_limits WHERE reset_at > now()`)).toEqual([
-      { hits: 1, fresh: true },
-      { hits: 1, fresh: true },
+    // as chaves da hora (IP e site todo) e as do dia (IP e bloco) recomeçaram, cada uma com a sua janela
+    expect(
+      await rows(
+        `SELECT hits, extract(epoch FROM reset_at - now())::int AS seconds FROM rate_limits WHERE reset_at > now() ORDER BY seconds`,
+      ),
+    ).toEqual([
+      { hits: 1, seconds: 3600 },
+      { hits: 1, seconds: 3600 },
+      { hits: 1, seconds: 86400 },
+      { hits: 1, seconds: 86400 },
     ]);
   });
 
@@ -115,6 +136,67 @@ describe.skipIf(!url)("ações das flores (limite ligado)", () => {
     expect(await createGift(sealed())).toEqual({ ok: false, error: TOO_MANY });
     await client.query(`UPDATE rate_limits SET hits = 0 WHERE key = 'all'`);
     expect(await createGift(sealed())).toMatchObject({ ok: true });
+  });
+
+  it(`aceita ${STORE_LIMITS.perDay} flores da mesma rede por dia e recusa a seguinte, mesmo com a hora livre`, async () => {
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+    await setHits(keyOf("create-day"), STORE_LIMITS.perDay);
+    expect(await createGift(sealed())).toEqual({ ok: false, error: TOO_MANY_TODAY });
+
+    // a faixa /64 do IPv6 conta junto no dia
+    shared.ip = "2001:db8:cc:1::1";
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+    await setHits(keyOf("create-day"), STORE_LIMITS.perDay);
+    shared.ip = "2001:db8:cc:1:ffff::9";
+    expect(await createGift(sealed())).toEqual({ ok: false, error: TOO_MANY_TODAY });
+    // outra /64 do mesmo bloco ainda cria
+    shared.ip = "2001:db8:cc:2::1";
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+  });
+
+  it(`aceita ${STORE_LIMITS.blockPerDay} flores por dia de um bloco /48 do IPv6, somando todas as faixas /64 dele`, async () => {
+    shared.ip = "2001:db8:dd:1::1";
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+    await setHits(keyOf("create-block-day"), STORE_LIMITS.blockPerDay);
+
+    // uma /64 nova, que ainda não criou nada, cai no mesmo bloco cheio
+    shared.ip = "2001:db8:dd:ffff::1";
+    expect(await createGift(sealed())).toEqual({ ok: false, error: TOO_MANY_TODAY });
+    // outro bloco segue livre
+    shared.ip = "2001:db8:de:1::1";
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+  });
+
+  it(`aceita ${STORE_LIMITS.blockPerDay} flores por dia de um bloco /24 do IPv4`, async () => {
+    shared.ip = "203.0.113.10";
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+    await setHits(keyOf("create-block-day"), STORE_LIMITS.blockPerDay);
+    shared.ip = "203.0.113.250";
+    expect(await createGift(sealed())).toEqual({ ok: false, error: TOO_MANY_TODAY });
+  });
+
+  it(`guarda no máximo ${STORE_LIMITS.stored} flores vivas e recusa a seguinte, mesmo sem limite de ritmo`, async () => {
+    const alive = async () => (await rows(`SELECT count(*)::int AS n FROM gifts WHERE expires_at > now()`))[0].n as number;
+    // enche o banco até faltar uma vaga, mais uma flor vencida que não conta
+    await client.query(
+      `INSERT INTO gifts (id, ciphertext, iv, expires_at)
+       SELECT 'cheia' || g, 'x', 'y', now() + interval '1 day' FROM generate_series(1, $1::int) g`,
+      [STORE_LIMITS.stored - 1 - (await alive())],
+    );
+    await client.query(`INSERT INTO gifts (id, ciphertext, iv, expires_at) VALUES ('vencida2', 'x', 'y', now())`);
+
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+    expect(await alive()).toBe(STORE_LIMITS.stored);
+
+    vi.stubEnv("GIFT_RATE_LIMIT", "off");
+    expect(await createGift(sealed())).toEqual({ ok: false, error: FULL });
+    // a flor recusada não ficou no banco
+    expect(await alive()).toBe(STORE_LIMITS.stored);
+
+    // quando uma vence ou é apagada, abre a vaga
+    await client.query(`DELETE FROM gifts WHERE id = 'cheia1'`);
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+    await client.query(`DELETE FROM gifts WHERE id LIKE 'cheia%'`);
   });
 
   it("com GIFT_RATE_LIMIT=off, não conta nada", async () => {
