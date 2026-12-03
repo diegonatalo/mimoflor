@@ -72,6 +72,25 @@ test("dá para voltar e mudar a flor sem perder o que foi escrito", async ({ pag
   await expect(page.getByRole("radio", { name: "Girassol" })).toBeChecked();
 });
 
+test("mudar a flor depois de enviar apaga o link anterior e só o novo abre", async ({ page, browser }) => {
+  const first = await createFlower(page, { to: "Caio" });
+  await page.getByRole("button", { name: "Mudar a flor" }).click();
+  await expect(page.getByRole("checkbox", { name: "Apagar a versão anterior ao enviar" })).toBeChecked();
+  await page.getByRole("textbox", { name: "Para" }).fill("Cauã");
+  await page.getByRole("button", { name: "Enviar flor" }).click();
+  await expect(page.getByRole("heading", { name: "Agora, a melhor parte." })).toBeVisible();
+  const second = await page.getByRole("textbox", { name: "Link da flor" }).inputValue();
+  expect(second).not.toBe(first);
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await other.goto(first);
+  await expect(title(other, "Esta flor não está mais aqui")).toBeVisible();
+  await other.goto(second);
+  await expect(other.getByText("Cauã,")).toBeVisible();
+  await context.close();
+});
+
 test("o buquê chega com a cor das rosas escolhida", async ({ page, browser }) => {
   await page.goto("/app");
   await page.getByRole("radio", { name: "Buquê" }).check();
