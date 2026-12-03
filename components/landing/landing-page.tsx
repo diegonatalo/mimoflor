@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Flower } from "@/components/flower";
 import { ArrowIcon, CheckIcon } from "@/components/icons";
 import { SiteFooter } from "@/components/site-footer";
+import { InPageLink } from "@/components/skip-link";
 import { EYEBROW, GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { FAQ, FEATURES, FINAL_CTA, HERO, MANIFESTO, PRIVACY_LINE, SCREENSHOTS, STEPS } from "@/lib/landing";
@@ -33,9 +34,9 @@ const Hero = () => (
           <Link href="/app" className={PRIMARY_BUTTON}>
             Abrir o app <ArrowIcon />
           </Link>
-          <a href="#por-que" className={GHOST_BUTTON}>
+          <InPageLink href="#por-que" className={GHOST_BUTTON}>
             Por que isso existe
-          </a>
+          </InPageLink>
         </div>
         <p className="mt-5 text-sm text-muted">{HERO.note}</p>
       </div>

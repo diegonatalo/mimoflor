@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Fraunces } from "next/font/google";
 import "./globals.css";
+import { SkipLink } from "@/components/skip-link";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_COLORS, THEME_KEY } from "@/lib/storage-keys";
 import { themeScript } from "@/lib/theme";
@@ -46,12 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript(THEME_KEY, THEME_COLORS) }} />
       </head>
       <body className="min-h-dvh">
-        <a
-          href="#conteudo"
-          className="sr-only rounded-full bg-accent px-5 py-3 font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"
-        >
-          Pular para o conteúdo
-        </a>
+        <SkipLink className="sr-only rounded-full bg-accent px-5 py-3 font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50" />
         {children}
       </body>
     </html>
