@@ -5,8 +5,8 @@ import { useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Flower } from "@/components/flower";
 import { INITIAL_DRAFT, choiceOf, giftFromDraft, type Draft } from "@/lib/creator";
-import { rememberSentGift } from "@/hooks/use-sent-gifts";
-import { createGift } from "@/lib/data/actions";
+import { forgetSentGift, rememberSentGift } from "@/hooks/use-sent-gifts";
+import { createGift, deleteGift } from "@/lib/data/actions";
 import { newDeleteToken } from "@/lib/delete-token";
 import { flowerName } from "@/lib/flowers";
 import type { Gift } from "@/lib/gift";
@@ -15,7 +15,27 @@ import { giftUrl } from "@/lib/share";
 import { FlowerForm } from "./flower-form";
 import { SharePanel } from "./share-panel";
 
-type Sent = { gift: Gift; link: string; id: string; deleteToken: string };
+type Sent = { gift: Gift; link: string; id: string; deleteToken: string; notice?: string };
+/** A flor já enviada que a nova versão substitui (depois de "Mudar a flor"). */
+type Previous = { id: string; deleteToken: string };
+
+const KEPT_PREVIOUS =
+  "Não deu para apagar a versão anterior: o link dela continua funcionando. Para apagá-la, abra esse link neste navegador.";
+
+/**
+ * Apaga a versão anterior com o token que só este navegador tem (o mesmo de "Apagar esta flor").
+ * Devolve um aviso quando ela continua no ar.
+ */
+const removePrevious = async (previous: Previous): Promise<string | undefined> => {
+  try {
+    const result = await deleteGift(previous.id, previous.deleteToken);
+    if (!result.ok) return KEPT_PREVIOUS;
+    forgetSentGift(previous.id);
+    return undefined;
+  } catch {
+    return KEPT_PREVIOUS;
+  }
+};
 
 /** Tela do app: monta a flor, cifra no aparelho, guarda e mostra o link. */
 export const Creator = () => {
@@ -23,6 +43,8 @@ export const Creator = () => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
+  const [previous, setPrevious] = useState<Previous | null>(null);
+  const [replacePrevious, setReplacePrevious] = useState(true);
 
   const flower = choiceOf(draft);
   const change = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
@@ -38,7 +60,10 @@ export const Creator = () => {
       const result = await createGift({ ...sealed, deleteToken });
       if (result.ok) {
         rememberSentGift(result.id, deleteToken);
-        setSent({ gift, link: giftUrl(window.location.origin, result.id, key), id: result.id, deleteToken });
+        // a versão anterior só sai depois que a nova está guardada: nunca ficam as duas sem link
+        const notice = previous && replacePrevious ? await removePrevious(previous) : undefined;
+        setPrevious(null);
+        setSent({ gift, link: giftUrl(window.location.origin, result.id, key), id: result.id, deleteToken, notice });
       } else setError(result.error);
     } catch {
       setError("Não deu para enviar agora. Confira a internet e tente de novo.");
@@ -62,9 +87,15 @@ export const Creator = () => {
             link={sent.link}
             id={sent.id}
             deleteToken={sent.deleteToken}
-            onBack={() => setSent(null)}
+            notice={sent.notice}
+            onBack={() => {
+              setPrevious({ id: sent.id, deleteToken: sent.deleteToken });
+              setReplacePrevious(true);
+              setSent(null);
+            }}
             onRestart={() => {
               setSent(null);
+              setPrevious(null);
               setDraft(INITIAL_DRAFT);
             }}
           />
@@ -81,7 +112,15 @@ export const Creator = () => {
                 {flowerName(flower)}
               </p>
             </section>
-            <FlowerForm draft={draft} onChange={change} onSubmit={send} sending={sending} error={error} />
+            <FlowerForm
+              draft={draft}
+              onChange={change}
+              onSubmit={send}
+              sending={sending}
+              error={error}
+              replacePrevious={previous ? replacePrevious : undefined}
+              onReplacePreviousChange={setReplacePrevious}
+            />
           </div>
         )}
       </main>

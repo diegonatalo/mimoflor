@@ -87,6 +87,86 @@ describe("Creator", () => {
     expect(localStorage.getItem(SENT_GIFTS_KEY)).toBe("{}");
   });
 
+  it("mudar a flor depois de enviar apaga a versão anterior, só depois que a nova está guardada", async () => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+    remove.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.type(screen.getByRole("textbox", { name: "Para" }), "Ana");
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+
+    expect(screen.getByRole("checkbox", { name: "Apagar a versão anterior ao enviar" })).toBeChecked();
+    await user.clear(screen.getByRole("textbox", { name: "Para" }));
+    await user.type(screen.getByRole("textbox", { name: "Para" }), "Bia");
+    expect(remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    expect(await screen.findByText("Para Bia")).toBeInTheDocument();
+    const firstToken = (send.mock.calls[0][0] as { deleteToken: string }).deleteToken;
+    expect(remove).toHaveBeenCalledWith("abcDEF1234", firstToken);
+    expect(send.mock.invocationCallOrder[1]).toBeLessThan(remove.mock.invocationCallOrder[0]);
+    // o navegador esquece a anterior e lembra só a nova
+    expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}"))).toEqual(["ghiJKL5678"]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("dá para manter a versão anterior ao mudar a flor", async () => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+    await user.click(screen.getByRole("checkbox", { name: "Apagar a versão anterior ao enviar" }));
+    expect(screen.getByText(/O link anterior continua funcionando/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    expect(await screen.findByRole("heading", { name: "Agora, a melhor parte." })).toBeInTheDocument();
+    expect(remove).not.toHaveBeenCalled();
+    expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}")).sort()).toEqual(["abcDEF1234", "ghiJKL5678"]);
+  });
+
+  it("se a nova versão não for guardada, a anterior continua no ar", async () => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: false, error: "Erro" });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Erro");
+    expect(remove).not.toHaveBeenCalled();
+    // continua valendo para o próximo envio
+    expect(screen.getByRole("checkbox", { name: "Apagar a versão anterior ao enviar" })).toBeChecked();
+  });
+
+  it("avisa quando não deu para apagar a versão anterior", async () => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+    remove.mockResolvedValue({ ok: false, error: "Muitos pedidos em pouco tempo." });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("o link dela continua funcionando");
+    // o token da anterior fica guardado, para apagar depois pelo link antigo
+    expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}")).sort()).toEqual(["abcDEF1234", "ghiJKL5678"]);
+  });
+
+  it("criar outra flor não apaga a anterior", async () => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Criar outra flor" }));
+    expect(screen.queryByRole("checkbox", { name: "Apagar a versão anterior ao enviar" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    expect(await screen.findByRole("heading", { name: "Agora, a melhor parte." })).toBeInTheDocument();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("sem a folha de compartilhar, o botão do WhatsApp usa o wa.me", async () => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     const user = userEvent.setup();

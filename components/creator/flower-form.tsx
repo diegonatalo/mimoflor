@@ -20,13 +20,19 @@ type FlowerFormProps = {
   onSubmit: () => void;
   sending: boolean;
   error: string | null;
+  /**
+   * Só quando a pessoa voltou para mudar uma flor já enviada: se a versão anterior
+   * é apagada ao enviar esta. `undefined` esconde a opção.
+   */
+  replacePrevious?: boolean;
+  onReplacePreviousChange?: (replace: boolean) => void;
 };
 
 /** Escolha da flor, para quem é e o bilhete surpresa. */
-export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: FlowerFormProps) => {
+export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replacePrevious, onReplacePreviousChange }: FlowerFormProps) => {
   // ids por instância: com cacheComponents a tela escondida continua no DOM
   const id = useId();
-  const ids = { flower: `${id}-flor`, kind: `${id}-tipo`, color: `${id}-cor`, to: `${id}-para`, note: `${id}-bilhete`, hint: `${id}-bilhete-dica` };
+  const ids = { flower: `${id}-flor`, kind: `${id}-tipo`, color: `${id}-cor`, to: `${id}-para`, note: `${id}-bilhete`, hint: `${id}-bilhete-dica`, replace: `${id}-substituir`, replaceHint: `${id}-substituir-dica` };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit();
@@ -163,6 +169,29 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: Flower
           className={cn(INPUT, "resize-none bg-surface font-serif leading-normal")}
         />
       </div>
+
+      {replacePrevious !== undefined && (
+        <div className="flex items-start gap-2.5 rounded-[18px] border border-line p-3 pl-3.5">
+          <input
+            id={ids.replace}
+            type="checkbox"
+            checked={replacePrevious}
+            onChange={(event) => onReplacePreviousChange?.(event.target.checked)}
+            aria-describedby={ids.replaceHint}
+            className="mt-0.5 size-5 shrink-0 cursor-pointer accent-accent"
+          />
+          <div>
+            <label htmlFor={ids.replace} className="cursor-pointer text-[15px] font-semibold">
+              Apagar a versão anterior ao enviar
+            </label>
+            <p id={ids.replaceHint} className="mt-0.5 text-[13px] leading-snug text-muted">
+              {replacePrevious
+                ? "O link que você já tinha para de funcionar e só o novo abre a flor."
+                : "O link anterior continua funcionando, com a flor antiga, até vencer."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-ink">

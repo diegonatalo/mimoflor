@@ -33,7 +33,8 @@ const sections: LegalSection[] = [
           bilhete antes de mandar qualquer coisa. Guardamos só esse texto cifrado, que não conseguimos ler, para entregá-lo
           a quem abrir o link (execução do serviço que você pediu). Junto com ele fica um código embaralhado (SHA-256) do
           token de exclusão, que serve só para conferir o pedido de quem quiser apagar a flor. Tudo é apagado depois de{" "}
-          {STORE_LIMITS.days} dias, ou antes, se você apagar a flor.
+          {STORE_LIMITS.days} dias, ou antes, se você apagar a flor. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
+          versão anterior é apagada do mesmo jeito assim que a nova estiver guardada, a menos que você desmarque essa opção.
         </li>
         <li>
           <strong>Uma contagem por rede.</strong> Para evitar abuso, contamos quantas flores e quantos pedidos para apagar
@@ -137,7 +138,7 @@ export default function PrivacyPage() {
       <LegalPage
         title="Privacidade"
         summary={`Resumo: o ${SITE_NAME} não tem conta nem cookies. A flor é cifrada no seu aparelho, guardada por ${STORE_LIMITS.days} dias, e só quem tem o link consegue ler.`}
-        updatedAt="2026-12-02"
+        updatedAt="2026-12-03"
         sections={sections}
       />
     </LegalLayout>

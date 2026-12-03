@@ -18,6 +18,8 @@ type SharePanelProps = {
   id: string;
   /** token de exclusão desta flor */
   deleteToken: string;
+  /** aviso sobre a versão anterior, quando ela não pôde ser apagada */
+  notice?: string;
   /** volta para a criação, com tudo como estava */
   onBack: () => void;
   /** começa uma flor nova, do zero */
@@ -25,7 +27,7 @@ type SharePanelProps = {
 };
 
 /** A flor pronta: prévia, o link e os jeitos de enviar. */
-export const SharePanel = ({ gift, link, id, deleteToken, onBack, onRestart }: SharePanelProps) => {
+export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRestart }: SharePanelProps) => {
   const [copied, setCopied] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const canShare = useCanShare();
@@ -85,6 +87,11 @@ export const SharePanel = ({ gift, link, id, deleteToken, onBack, onRestart }: S
         <p className="mb-[18px] mt-1.5 text-[15px] leading-normal text-muted">
           Envie o link e espere a reação. Quem abrir vai ver a flor nascer pétala por pétala.
         </p>
+        {notice && (
+          <p role="status" className="mb-[18px] rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-ink">
+            {notice}
+          </p>
+        )}
 
         <div className="flex items-center gap-2 rounded-2xl bg-surface-2 py-1.5 pl-3.5 pr-1.5">
           <label htmlFor={linkId} className="sr-only">
