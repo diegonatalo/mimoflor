@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useId, type FormEvent } from "react";
 import { Flower } from "@/components/flower";
 import { ArrowIcon } from "@/components/icons";
 import { INPUT, PRIMARY_BUTTON } from "@/components/ui";
@@ -24,6 +24,9 @@ type FlowerFormProps = {
 
 /** Escolha da flor, para quem é e o bilhete surpresa. */
 export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: FlowerFormProps) => {
+  // ids por instância: com cacheComponents a tela escondida continua no DOM
+  const id = useId();
+  const ids = { flower: `${id}-flor`, kind: `${id}-tipo`, color: `${id}-cor`, to: `${id}-para`, note: `${id}-bilhete`, hint: `${id}-bilhete-dica` };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit();
@@ -53,7 +56,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: Flower
             >
               <input
                 type="radio"
-                name="flor"
+                name={ids.flower}
                 value={item.id}
                 checked={draft.picker === item.id}
                 onChange={() => onChange({ picker: item.id })}
@@ -86,7 +89,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: Flower
                 >
                   <input
                     type="radio"
-                    name="tipo"
+                    name={ids.kind}
                     value={kind.id}
                     checked={draft.roseKind === kind.id}
                     onChange={() => onChange({ roseKind: kind.id })}
@@ -110,7 +113,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: Flower
               >
                 <input
                   type="radio"
-                  name="cor"
+                  name={ids.color}
                   value={color.id}
                   checked={draft.color === color.id}
                   onChange={() => onChange({ color: color.id })}
@@ -125,11 +128,11 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: Flower
       )}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="para" className="text-[13px] font-semibold tracking-[0.02em] text-muted">
+        <label htmlFor={ids.to} className="text-[13px] font-semibold tracking-[0.02em] text-muted">
           Para
         </label>
         <input
-          id="para"
+          id={ids.to}
           type="text"
           value={draft.to}
           onChange={(event) => onChange({ to: event.target.value })}
@@ -142,16 +145,16 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error }: Flower
 
       <div className="flex flex-col gap-2 rounded-[18px] bg-surface-2 p-3 pl-3.5">
         <div>
-          <label htmlFor="bilhete" className="text-[15px] font-semibold">
+          <label htmlFor={ids.note} className="text-[15px] font-semibold">
             Bilhete surpresa
           </label>
-          <p id="bilhete-dica" className="mt-0.5 text-[13px] leading-snug text-muted">
+          <p id={ids.hint} className="mt-0.5 text-[13px] leading-snug text-muted">
             Aparece depois que a flor abrir · {draft.note.length}/{GIFT_LIMITS.note}
           </p>
         </div>
         <textarea
-          id="bilhete"
-          aria-describedby="bilhete-dica"
+          id={ids.note}
+          aria-describedby={ids.hint}
           rows={3}
           value={draft.note}
           onChange={(event) => onChange({ note: event.target.value })}

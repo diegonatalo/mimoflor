@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DeleteGift } from "@/components/delete-gift";
 import { Flower } from "@/components/flower";
 import { BackIcon, ChatIcon, CheckIcon, CopyIcon, ShareIcon } from "@/components/icons";
@@ -30,6 +30,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, onBack, onRestart }: S
   const [deleted, setDeleted] = useState(false);
   const canShare = useCanShare();
   const heading = useRef<HTMLHeadingElement>(null);
+  const linkId = useId();
 
   // quem usa teclado ou leitor de tela chega direto no próximo passo (e no aviso, depois de apagar)
   useEffect(() => heading.current?.focus(), [deleted]);
@@ -86,11 +87,11 @@ export const SharePanel = ({ gift, link, id, deleteToken, onBack, onRestart }: S
         </p>
 
         <div className="flex items-center gap-2 rounded-2xl bg-surface-2 py-1.5 pl-3.5 pr-1.5">
-          <label htmlFor="link" className="sr-only">
+          <label htmlFor={linkId} className="sr-only">
             Link da flor
           </label>
           <input
-            id="link"
+            id={linkId}
             readOnly
             value={link}
             onFocus={(event) => event.target.select()}
