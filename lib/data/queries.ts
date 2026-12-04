@@ -3,7 +3,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { gifts } from "@/lib/db/schema";
 import type { Sealed } from "@/lib/gift-crypto";
-import { isGiftId } from "@/lib/gift-id";
+import { isGiftId } from "@/lib/schema";
 import { assertProductionSecrets } from "@/lib/env";
 
 // O limite de flores por IP (lib/data/actions.ts) guarda o IP como HMAC com esta chave. Este

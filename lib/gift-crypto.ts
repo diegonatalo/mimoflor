@@ -1,5 +1,6 @@
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
-import { parseGift, serializeGift, type Gift } from "@/lib/gift";
+import { serializeGift, type Gift } from "@/lib/gift";
+import { parseGift } from "@/lib/schema";
 
 /*
  * O presente é cifrado no navegador de quem envia (AES-GCM, chave de 128 bits).
@@ -17,8 +18,7 @@ export type Sealed = {
 const ALGORITHM = "AES-GCM";
 /** Tamanho da chave no link (16 bytes em Base64URL). */
 export const KEY_LENGTH = 22;
-/** Tamanho do IV guardado no banco (12 bytes em Base64URL). */
-export const IV_LENGTH = 16;
+export { IV_LENGTH } from "@/lib/sealed";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

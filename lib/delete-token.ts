@@ -1,4 +1,4 @@
-import { isBase64Url, toBase64Url } from "@/lib/base64url";
+import { toBase64Url } from "@/lib/base64url";
 
 /*
  * Token de exclusão: sem contas, é ele que prova que quem pede para apagar a flor
@@ -10,9 +10,6 @@ import { isBase64Url, toBase64Url } from "@/lib/base64url";
 export const DELETE_TOKEN_LENGTH = 43;
 
 export const newDeleteToken = (): string => toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-
-export const isDeleteToken = (value: unknown): value is string =>
-  typeof value === "string" && value.length === DELETE_TOKEN_LENGTH && isBase64Url(value);
 
 /** O que vai para o banco: SHA-256 do token, em Base64URL. */
 export const hashDeleteToken = async (token: string): Promise<string> =>

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Creator } from "@/components/creator/creator";
 import { createGift, deleteGift } from "@/lib/data/actions";
-import { isDeleteToken } from "@/lib/delete-token";
+import { isDeleteToken } from "@/lib/schema";
 import { openGift } from "@/lib/gift-crypto";
 import { SENT_GIFTS_KEY } from "@/lib/storage-keys";
 

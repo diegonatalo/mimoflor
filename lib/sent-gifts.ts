@@ -1,5 +1,4 @@
-import { isDeleteToken } from "@/lib/delete-token";
-import { isGiftId } from "@/lib/gift-id";
+import { isGiftId, sentGiftSchema, sentGiftsRecordSchema } from "@/lib/schema";
 import { STORE_LIMITS } from "@/lib/sealed";
 
 /*
@@ -21,13 +20,13 @@ export const parseSentGifts = (raw: string | null, now: number): SentGifts => {
   } catch {
     return {};
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const record = sentGiftsRecordSchema.safeParse(value);
+  if (!record.success) return {};
   const result: SentGifts = {};
-  for (const [id, entry] of Object.entries(value)) {
-    if (!isGiftId(id) || typeof entry !== "object" || entry === null) continue;
-    const { token, expiresAt } = entry as Record<string, unknown>;
-    if (!isDeleteToken(token) || typeof expiresAt !== "number" || expiresAt <= now) continue;
-    result[id] = { token, expiresAt };
+  for (const [id, entry] of Object.entries(record.data)) {
+    const gift = sentGiftSchema.safeParse(entry);
+    if (!isGiftId(id) || !gift.success || gift.data.expiresAt <= now) continue;
+    result[id] = gift.data;
   }
   return result;
 };

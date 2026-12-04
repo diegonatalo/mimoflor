@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GIFT_LIMITS, parseGift, serializeGift, type Gift } from "@/lib/gift";
+import { GIFT_LIMITS, serializeGift, type Gift } from "@/lib/gift";
+import { parseGift } from "@/lib/schema";
 
 const GIFT: Gift = {
   flower: { kind: "colombian", color: "blue" },

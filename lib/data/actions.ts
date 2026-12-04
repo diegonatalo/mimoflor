@@ -6,10 +6,11 @@ import { headers } from "next/headers";
 import { clientIp } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
-import { hashDeleteToken, isDeleteToken } from "@/lib/delete-token";
-import { isGiftId, newGiftId } from "@/lib/gift-id";
+import { hashDeleteToken } from "@/lib/delete-token";
+import { newGiftId } from "@/lib/gift-id";
 import { ALL_KEY, type RateLimitScope, rateLimitKey } from "@/lib/rate-limit";
-import { STORE_LIMITS, parseSealed } from "@/lib/sealed";
+import { createGiftInputSchema, isDeleteToken, isGiftId } from "@/lib/schema";
+import { STORE_LIMITS } from "@/lib/sealed";
 
 export type CreateGiftResult = { ok: true; id: string } | { ok: false; error: string };
 export type DeleteGiftResult = { ok: true } | { ok: false; error: string };
@@ -69,9 +70,9 @@ const underDeleteLimit = async (): Promise<boolean> => {
 };
 
 export async function createGift(input: unknown): Promise<CreateGiftResult> {
-  const sealed = parseSealed(input);
-  const deleteToken = typeof input === "object" && input !== null ? (input as Record<string, unknown>).deleteToken : null;
-  if (!sealed || !isDeleteToken(deleteToken)) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
+  const parsed = createGiftInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
+  const { deleteToken, ...sealed } = parsed.data;
 
   try {
     const refused = await overLimit();

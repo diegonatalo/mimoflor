@@ -13,7 +13,8 @@
 │   ├── received/                convite, flor e bilhete de quem recebe
 │   └── landing/                 seções da landing
 ├── lib/
-│   ├── gift.ts                  o presente e a validação dele
+│   ├── gift.ts                  o presente e os limites do bilhete
+│   ├── schema.ts                schemas zod do que vem de fora (ações, link, localStorage)
 │   ├── gift-crypto.ts           cifra e decifra no navegador (AES-GCM)
 │   ├── sealed.ts                o que o servidor aceita guardar e por quanto tempo
 │   ├── flowers.ts               catálogo das flores e tempo de abrir
