@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { sealGift } from "@/lib/gift-crypto";
-import { STORE_LIMITS, parseSealed } from "@/lib/sealed";
+import { parseSealed } from "@/lib/schema";
+import { STORE_LIMITS } from "@/lib/sealed";
 
 const gift = { flower: { kind: "lily", color: "red" }, to: "Ana", note: "Oi" } as const;
 

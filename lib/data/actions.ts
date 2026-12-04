@@ -6,10 +6,11 @@ import { headers } from "next/headers";
 import { clientIp } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
-import { hashDeleteToken, isDeleteToken } from "@/lib/delete-token";
-import { isGiftId, newGiftId } from "@/lib/gift-id";
+import { hashDeleteToken } from "@/lib/delete-token";
+import { newGiftId } from "@/lib/gift-id";
 import { ALL_KEY, type RateLimitScope, rateLimitKey } from "@/lib/rate-limit";
-import { STORE_LIMITS, parseSealed } from "@/lib/sealed";
+import { createGiftInputSchema, deleteGiftInputSchema } from "@/lib/schema";
+import { STORE_LIMITS } from "@/lib/sealed";
 
 export type CreateGiftResult = { ok: true; id: string } | { ok: false; error: string };
 export type DeleteGiftResult = { ok: true } | { ok: false; error: string };
@@ -69,9 +70,9 @@ const underDeleteLimit = async (): Promise<boolean> => {
 };
 
 export async function createGift(input: unknown): Promise<CreateGiftResult> {
-  const sealed = parseSealed(input);
-  const deleteToken = typeof input === "object" && input !== null ? (input as Record<string, unknown>).deleteToken : null;
-  if (!sealed || !isDeleteToken(deleteToken)) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
+  const parsed = createGiftInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
+  const { deleteToken, ...sealed } = parsed.data;
 
   try {
     const refused = await overLimit();
@@ -110,7 +111,8 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
 
 /** Apaga a flor de vez, se o token for o que o navegador de quem enviou guardou. */
 export async function deleteGift(id: unknown, token: unknown): Promise<DeleteGiftResult> {
-  if (!isGiftId(id) || !isDeleteToken(token)) return { ok: false, error: "Este pedido para apagar não está completo." };
+  const parsed = deleteGiftInputSchema.safeParse({ id, token });
+  if (!parsed.success) return { ok: false, error: "Este pedido para apagar não está completo." };
 
   try {
     if (!(await underDeleteLimit())) {
@@ -118,7 +120,7 @@ export async function deleteGift(id: unknown, token: unknown): Promise<DeleteGif
     }
     const deleted = await db
       .delete(gifts)
-      .where(and(eq(gifts.id, id), eq(gifts.deleteTokenHash, await hashDeleteToken(token))))
+      .where(and(eq(gifts.id, parsed.data.id), eq(gifts.deleteTokenHash, await hashDeleteToken(parsed.data.token))))
       .returning({ id: gifts.id });
     if (deleted.length === 0) return { ok: false, error: "Esta flor já foi apagada ou venceu." };
     return { ok: true };

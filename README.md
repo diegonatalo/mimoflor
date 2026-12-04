@@ -171,6 +171,7 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 │   ├── gift.ts                  o presente e a validação dele
 │   ├── gift-crypto.ts           cifra e decifra no navegador (AES-GCM)
 │   ├── sealed.ts                o que o servidor aceita guardar e por quanto tempo
+│   ├── schema.ts                schemas zod do que o servidor recebe
 │   ├── flowers.ts               catálogo das flores e tempo de abrir
 │   ├── flower-geometry.ts       contas dos desenhos (sementes, florzinhas, estames)
 │   ├── data/actions.ts          guarda a flor cifrada, com limites por rede e teto do banco
