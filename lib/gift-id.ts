@@ -13,3 +13,6 @@ export const newGiftId = (): string => {
   }
   return id;
 };
+
+export const isGiftId = (value: unknown): value is string =>
+  typeof value === "string" && value.length === GIFT_ID_LENGTH && /^[0-9A-Za-z]+$/.test(value);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DELETE_TOKEN_LENGTH, hashDeleteToken, newDeleteToken } from "@/lib/delete-token";
-import { isDeleteToken } from "@/lib/schema";
+import { DELETE_TOKEN_LENGTH, hashDeleteToken, isDeleteToken, newDeleteToken } from "@/lib/delete-token";
 
 describe("newDeleteToken", () => {
   it("sorteia um token novo a cada vez, no formato aceito", () => {

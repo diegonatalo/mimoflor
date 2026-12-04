@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GIFT_ID_LENGTH, newGiftId } from "@/lib/gift-id";
-import { isGiftId } from "@/lib/schema";
+import { GIFT_ID_LENGTH, isGiftId, newGiftId } from "@/lib/gift-id";
 
 describe("newGiftId", () => {
   it("gera códigos curtos, só com letras e números", () => {

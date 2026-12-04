@@ -1,6 +1,3 @@
-/** Tamanho do IV guardado no banco (12 bytes em Base64URL). */
-export const IV_LENGTH = 16;
-
 /** Limites do que o servidor aceita guardar. */
 export const STORE_LIMITS = {
   /** O maior presente (nome e bilhete cheios, até com emoji) cifrado cabe com folga. */

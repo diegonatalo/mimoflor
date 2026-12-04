@@ -1,28 +1,24 @@
 import { z } from "zod";
 import { isBase64Url } from "@/lib/base64url";
-import { DELETE_TOKEN_LENGTH } from "@/lib/delete-token";
-import { FLOWER_COLORS, FLOWER_KINDS, hasColor } from "@/lib/flowers";
-import { GIFT_LIMITS, GIFT_VERSION, type Gift } from "@/lib/gift";
-import type { Sealed } from "@/lib/gift-crypto";
-import { GIFT_ID_LENGTH } from "@/lib/gift-id";
-import { IV_LENGTH, STORE_LIMITS } from "@/lib/sealed";
+import { isDeleteToken } from "@/lib/delete-token";
+import { IV_LENGTH, type Sealed } from "@/lib/gift-crypto";
+import { isGiftId } from "@/lib/gift-id";
+import { STORE_LIMITS } from "@/lib/sealed";
 
 /*
- * Schemas zod do que vem de fora: o que o navegador manda às Server Actions, o
- * presente decifrado do link e o que está guardado no `localStorage`. Usados com
- * `safeParse`; as funções devolvem o valor conferido, ou null/false.
+ * Schemas zod do que o servidor recebe: o que o navegador manda às Server Actions e
+ * o código do link. Usados com `safeParse`. Só o servidor importa este arquivo; as
+ * checagens que o navegador também usa (`isGiftId`, `isDeleteToken`) ficam manuais
+ * nos arquivos delas, e os schemas as reaproveitam.
  */
 
 const base64Url = z.string().refine(isBase64Url);
 
 /** Código curto do link (`/app/f/<id>`). */
-export const giftIdSchema = z
-  .string()
-  .length(GIFT_ID_LENGTH)
-  .regex(/^[0-9A-Za-z]+$/);
+export const giftIdSchema = z.string().refine(isGiftId);
 
 /** Token de exclusão (32 bytes em Base64URL). */
-export const deleteTokenSchema = base64Url.length(DELETE_TOKEN_LENGTH);
+export const deleteTokenSchema = z.string().refine(isDeleteToken);
 
 /** Presente cifrado que o navegador manda para guardar. */
 export const sealedSchema = z.object({
@@ -34,45 +30,11 @@ export const sealedSchema = z.object({
 /** O que `createGift` recebe: o presente cifrado e o token de exclusão. */
 export const createGiftInputSchema = sealedSchema.extend({ deleteToken: deleteTokenSchema });
 
-const text = (max: number) => z.string().trim().max(max);
-
-/**
- * Presente vindo de fora (o JSON decifrado). Campos a mais são ignorados: os
- * primeiros links ainda levam a frase que existia antes.
- */
-export const giftSchema = z
-  .object({
-    v: z.literal(GIFT_VERSION),
-    flower: z.object({ kind: z.enum(FLOWER_KINDS), color: z.enum(FLOWER_COLORS) }),
-    to: text(GIFT_LIMITS.to),
-    note: text(GIFT_LIMITS.note),
-  })
-  .transform(
-    ({ flower, to, note }): Gift => ({
-      flower: { kind: flower.kind, color: hasColor(flower.kind) ? flower.color : "red" },
-      to,
-      note,
-    }),
-  );
-
-/** Uma flor enviada por este navegador, como fica no `localStorage`. */
-export const sentGiftSchema = z.object({ token: deleteTokenSchema, expiresAt: z.number() });
-
-/** O objeto guardado no `localStorage`; cada entrada é conferida à parte (`parseSentGifts`). */
-export const sentGiftsRecordSchema = z.record(z.string(), z.unknown());
-
-export const isGiftId = (value: unknown): value is string => giftIdSchema.safeParse(value).success;
-
-export const isDeleteToken = (value: unknown): value is string => deleteTokenSchema.safeParse(value).success;
+/** O que `deleteGift` recebe: o código do link e o token de exclusão. */
+export const deleteGiftInputSchema = z.object({ id: giftIdSchema, token: deleteTokenSchema });
 
 /** Confere o que o navegador mandou para guardar. `null` quando não é um presente cifrado. */
 export const parseSealed = (value: unknown): Sealed | null => {
   const parsed = sealedSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-};
-
-/** Confere um presente vindo de fora (o JSON decifrado). `null` quando algo não bate. */
-export const parseGift = (value: unknown): Gift | null => {
-  const parsed = giftSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 };

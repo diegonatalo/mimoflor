@@ -9,7 +9,7 @@ import { gifts, rateLimits } from "@/lib/db/schema";
 import { hashDeleteToken } from "@/lib/delete-token";
 import { newGiftId } from "@/lib/gift-id";
 import { ALL_KEY, type RateLimitScope, rateLimitKey } from "@/lib/rate-limit";
-import { createGiftInputSchema, isDeleteToken, isGiftId } from "@/lib/schema";
+import { createGiftInputSchema, deleteGiftInputSchema } from "@/lib/schema";
 import { STORE_LIMITS } from "@/lib/sealed";
 
 export type CreateGiftResult = { ok: true; id: string } | { ok: false; error: string };
@@ -111,7 +111,8 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
 
 /** Apaga a flor de vez, se o token for o que o navegador de quem enviou guardou. */
 export async function deleteGift(id: unknown, token: unknown): Promise<DeleteGiftResult> {
-  if (!isGiftId(id) || !isDeleteToken(token)) return { ok: false, error: "Este pedido para apagar não está completo." };
+  const parsed = deleteGiftInputSchema.safeParse({ id, token });
+  if (!parsed.success) return { ok: false, error: "Este pedido para apagar não está completo." };
 
   try {
     if (!(await underDeleteLimit())) {
@@ -119,7 +120,7 @@ export async function deleteGift(id: unknown, token: unknown): Promise<DeleteGif
     }
     const deleted = await db
       .delete(gifts)
-      .where(and(eq(gifts.id, id), eq(gifts.deleteTokenHash, await hashDeleteToken(token))))
+      .where(and(eq(gifts.id, parsed.data.id), eq(gifts.deleteTokenHash, await hashDeleteToken(parsed.data.token))))
       .returning({ id: gifts.id });
     if (deleted.length === 0) return { ok: false, error: "Esta flor já foi apagada ou venceu." };
     return { ok: true };
