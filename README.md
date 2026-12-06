@@ -141,7 +141,7 @@ pnpm test:e2e    # Playwright, contra o build de produção e o Postgres
 
 O Vitest cobre a cifragem (abre com a chave certa, recusa chave errada e texto adulterado), a validação do presente e do que o servidor guarda, o código curto, a geometria das flores, a tela de criação (bilhete surpresa, envio só do texto cifrado) e a de quem recebe (convite, bilhete depois da flor, link sem chave). Contra o Postgres do CI, ele também confere as ações com o limite de flores ligado (por IP e faixa /64 por hora e por dia, por bloco /24 e /48 por dia, o teto do site por hora, o teto de flores vivas, a virada da janela e a faxina), que o E2E deixa desligado.
 
-O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, e passa o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) em todas as telas, da landing à flor aberta, nos temas claro e escuro. No CI, roda contra um Postgres descartável.
+O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, que quem enviou consegue apagar a flor e que "Mudar a flor" depois de enviar apaga o link anterior, e passa o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) em todas as telas, da landing à flor aberta, nos temas claro e escuro. No CI, roda contra um Postgres descartável.
 
 Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
 
@@ -163,9 +163,11 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 │   └── opengraph-image.tsx      prévia do link
 ├── components/
 │   ├── flower.tsx, flower.css   monta a flor e a animação de nascer
-│   ├── flowers/                 rosa, rosa colombiana, girassol, hortênsia e lírio
+│   ├── flowers/                 rosa, rosa colombiana, girassol, hortênsia, lírio e buquê
 │   ├── creator/                 formulário, bilhete surpresa e tela de compartilhar
 │   ├── received/                convite, flor e bilhete de quem recebe
+│   ├── delete-gift.tsx          botão de quem enviou para apagar a flor
+│   ├── privacy-page.tsx, terms-page.tsx  texto das páginas legais
 │   └── landing/                 seções da landing
 ├── lib/
 │   ├── gift.ts                  o presente e a validação dele
@@ -178,7 +180,7 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 │   ├── data/queries.ts          lê a flor cifrada de um código
 │   └── db/                      schema e conexão (Drizzle + pg)
 ├── drizzle/                     migrações
-└── e2e/                         Playwright: fluxo completo, navegação e prints
+└── e2e/                         Playwright: fluxo completo, navegação, acessibilidade (axe) e prints
 ```
 
 <br />
@@ -205,13 +207,14 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 | Token de exclusão | No navegador de quem enviou; no banco, só o SHA-256 |
 | IP de quem cria | Nunca: só um HMAC, para os limites abaixo |
 
-Limites de quem cria (`STORE_LIMITS` em `lib/sealed.ts`):
+Limites (`STORE_LIMITS` em `lib/sealed.ts`):
 
 | Limite | Valor |
 |---|---|
 | Por rede (IPv4 ou faixa /64 do IPv6) | 30 flores por hora e 100 por dia |
 | Por bloco (/24 do IPv4 ou /48 do IPv6) | 300 flores por dia |
 | Site todo | 1000 flores por hora |
+| Pedidos para apagar, por rede | 30 por hora |
 | Flores vivas no banco | 40 mil (a maior ocupa cerca de 4,5 KB: uns 180 MB, com folga nos 0,5 GB do plano gratuito do Neon). Cheio, a criação é recusada com um aviso até alguma vencer ou ser apagada |
 
 ### 🧩 Como adicionar uma nova flor
