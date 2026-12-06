@@ -8,9 +8,11 @@
 │   └── opengraph-image.tsx      prévia do link
 ├── components/
 │   ├── flower.tsx, flower.css   monta a flor e a animação de nascer
-│   ├── flowers/                 rosa, rosa colombiana, girassol, hortênsia e lírio
+│   ├── flowers/                 rosa, rosa colombiana, girassol, hortênsia, lírio e buquê
 │   ├── creator/                 formulário, bilhete surpresa e tela de compartilhar
 │   ├── received/                convite, flor e bilhete de quem recebe
+│   ├── delete-gift.tsx          botão de quem enviou para apagar a flor
+│   ├── privacy-page.tsx, terms-page.tsx  texto das páginas legais
 │   └── landing/                 seções da landing
 ├── lib/
 │   ├── gift.ts                  o presente e a validação dele
@@ -23,5 +25,5 @@
 │   ├── data/queries.ts          lê a flor cifrada de um código
 │   └── db/                      schema e conexão (Drizzle + pg)
 ├── drizzle/                     migrações
-└── e2e/                         Playwright: fluxo completo, navegação e prints
+└── e2e/                         Playwright: fluxo completo, navegação, acessibilidade (axe) e prints
 ```
