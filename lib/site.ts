@@ -13,9 +13,9 @@ export const SOURCE_URL = "https://github.com/diegonatalo/mimoflor";
 
 /**
  * Contato para pedidos sobre dados pessoais (LGPD, art. 18), mostrado em `/privacidade`.
- * TODO: trocar pelo e-mail definitivo; o standard-kit avisa enquanto este for o provisório.
+ * Caixa única dos projetos; o `+mimoflor` separa os pedidos deste app.
  */
-export const PRIVACY_EMAIL = "contato@exemplo.com.br";
+export const PRIVACY_EMAIL = "contato.diegonatalo+mimoflor@gmail.com";
 
 /** Rotas públicas, usadas pelo sitemap. */
 export const ROUTES = ["/", "/app", "/privacidade", "/termos"];
