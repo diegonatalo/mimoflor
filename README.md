@@ -1,15 +1,11 @@
 <!-- Arquivo gerado pelo readme-kit. Não edite aqui: altere docs/readme/ e rode "readme-kit build". -->
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="Mimoflor: Mande uma flor que floresce na tela de alguém. github.com/diegonatalo/mimoflor. Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4" width="100%" />
-
-<br />
+<img src="docs/assets/banner.svg" alt="Mimoflor: Mande uma flor que floresce na tela de alguém. Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4" width="100%" />
 
 <a href="https://mimoflor.vercel.app"><img src="docs/assets/btn-demo.svg" alt="Abrir o app ↗" height="46" /></a>
-<a href="https://github.com/diegonatalo/mimoflor"><img src="docs/assets/btn-code.svg" alt="Código ↗" height="46" /></a>
 
-<br />
-
+[![CI](https://github.com/diegonatalo/mimoflor/actions/workflows/ci.yml/badge.svg)](https://github.com/diegonatalo/mimoflor/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![TypeScript](https://img.shields.io/badge/TypeScript_6-3178c6?style=flat-square&logo=typescript&logoColor=white)
@@ -17,33 +13,47 @@
 ![Privacidade](https://img.shields.io/badge/mensagens-cifradas_no_aparelho-c22f62?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-16a34a?style=flat-square)
 
-</div>
+<a href="#demonstração">Demonstração</a> · <a href="#rodando-localmente">Rodando localmente</a> · <a href="#próximos-passos">Próximos passos</a>
 
 <br />
 
-<div align="center">
-
-<img src="docs/assets/h-sobre.svg" alt="01 · SOBRE: Sobre o projeto" width="100%" />
+<img src="docs/assets/shot-01.svg" alt="Tela de criação com uma rosa colombiana vermelha e o bilhete surpresa ligado" width="380" />
+<br />
+<sub><b>Criar</b>: flor, para quem e bilhete surpresa.</sub>
 
 </div>
 
-**Mande uma flor que floresce na tela de alguém.**<br />
+## Sobre
+
 Escolha uma flor, escreva para quem é e envie um link curto. Quem abre vê a flor nascer pétala por pétala e, depois, um bilhete surpresa. Tudo é cifrado no seu aparelho: nem o servidor consegue ler as mensagens.
 
-<br />
+**Stack:** Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4 · Drizzle ORM · Neon Postgres · Web Crypto (AES-GCM) · Playwright · pnpm
 
-<div align="center">
+## Destaques
 
-<img src="docs/assets/h-demo.svg" alt="02 · DEMO: Demonstração" width="100%" />
+- **Apagar sem conta.** Quem enviou apaga a flor com um token que fica no próprio navegador; o servidor guarda só o SHA-256 dele.
+- **Flores em SVG feito do zero.** Cada flor é um componente React em SVG, em que caule, folhas e pétalas recebem o segundo em que nascem.
+- **Limites sem guardar o IP.** As flores são contadas por rede e por bloco com um HMAC do IP, com teto por hora, por dia e de flores vivas.
+- **Acessibilidade testada.** O Playwright passa o axe (WCAG 2.1, níveis A e AA) em todas as telas, nos temas claro e escuro.
+- **Migrações no deploy.** Drizzle ORM com Neon Postgres; o `vercel-build` aplica as migrações antes do `next build`.
 
-</div>
+## Funcionalidades
+
+- **Sete flores e um buquê desenhados em código.** Rosa nacional e colombiana (vermelha ou azul), girassol, hortênsia, lírio e um buquê, em SVG; o caule sobe e as pétalas se abrem.
+- **Para quem e bilhete surpresa.** Um nome e um bilhete de até 280 caracteres, que só surge depois que a flor termina de abrir.
+- **Link curto e sem spoiler.** O link tem só um código de 10 letras e a chave, cerca de 60 caracteres no total. Nome e bilhete não aparecem nele.
+- **Cifrado no aparelho.** A flor é cifrada no navegador com AES-GCM. O banco guarda só o texto cifrado; a chave vai depois do #, que nunca chega ao servidor.
+- **Convite antes da flor.** Quem recebe vê “Ana, chegou uma flor pra você” e um botão para abrir. A flor nasce ao tocar, e dá para ver nascer de novo.
+- **Compartilhar fácil.** Copiar o link ou enviar pela folha de compartilhar do celular; sem ela, o WhatsApp abre com tudo pronto. Quem enviou pode apagar a flor.
+- **Landing com o porquê do projeto.** Uma página sobre usar tecnologia para deixar o dia de alguém mais bonito, com como funciona, perguntas e prints gerados pelo E2E.
+- **Claro, escuro e acessível.** Orvalho e Jardim à noite, teclado em tudo, leitor de tela e respeito a quem prefere menos movimento.
+
+## Demonstração
 
 <div align="center">
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/assets/shot-01.svg" alt="Tela de criação com uma rosa colombiana vermelha e o bilhete surpresa ligado" width="100%" /><br />
-      <sub><b>Criar</b>: flor, para quem e bilhete surpresa.</sub></td>
     <td align="center" width="33%"><img src="docs/assets/shot-02.svg" alt="Convite com o texto Ana, chegou uma flor pra você e o botão para abrir" width="100%" /><br />
       <sub><b>Convite</b>: a surpresa antes da flor.</sub></td>
     <td align="center" width="33%"><img src="docs/assets/shot-03.svg" alt="A flor aberta para Ana, com o bilhete surpresa abaixo" width="100%" /><br />
@@ -53,51 +63,7 @@ Escolha uma flor, escreva para quem é e envie um link curto. Quem abre vê a fl
 
 </div>
 
-<br />
-
-<div align="center">
-
-<img src="docs/assets/h-func.svg" alt="03 · FUNCIONALIDADES: O que dá para fazer" width="100%" />
-
-</div>
-
-<div align="center">
-
-<img src="docs/assets/f-01.svg" alt="Sete flores e um buquê desenhados em código: Rosa nacional e colombiana (vermelha ou azul), girassol, hortênsia e lírio, e um buquê com todas elas, em SVG feito do zero. O caule sobe, as folhas abrem e as pétalas se abrem uma a uma." width="49%" />
-<img src="docs/assets/f-02.svg" alt="Para quem e bilhete surpresa: Um nome e um bilhete de até 280 caracteres, que só surge depois que a flor termina de abrir." width="49%" />
-<br />
-<img src="docs/assets/f-03.svg" alt="Link curto e sem spoiler: O link tem só um código de 10 letras e a chave, cerca de 60 caracteres no total. Nome e bilhete não aparecem nele." width="49%" />
-<img src="docs/assets/f-04.svg" alt="Cifrado no aparelho: A flor é cifrada no navegador com AES-GCM. O banco guarda só o texto cifrado; a chave vai depois do #, que nunca chega ao servidor." width="49%" />
-<br />
-<img src="docs/assets/f-05.svg" alt="Convite antes da flor: Quem recebe vê “Ana, chegou uma flor pra você” e um botão para abrir. A flor nasce ao tocar, e dá para ver nascer de novo." width="49%" />
-<img src="docs/assets/f-06.svg" alt="Compartilhar fácil: Copiar o link ou enviar pela folha de compartilhar do celular (WhatsApp incluído); sem ela, o WhatsApp abre com tudo pronto. Quem enviou pode apagar a flor." width="49%" />
-<br />
-<img src="docs/assets/f-07.svg" alt="Landing com o porquê do projeto: Uma página sobre usar tecnologia para deixar o dia de alguém mais bonito, com como funciona, perguntas e prints gerados pelo E2E." width="49%" />
-<img src="docs/assets/f-08.svg" alt="Claro, escuro e acessível: Orvalho e Jardim à noite, teclado em tudo, leitor de tela e respeito a quem prefere menos movimento." width="49%" />
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/h-stack.svg" alt="04 · STACK: Stack" width="100%" />
-
-</div>
-
-<div align="center">
-
-<img src="docs/assets/stack.svg" alt="Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, Drizzle ORM, Neon Postgres, Web Crypto (AES-GCM), Playwright, pnpm" width="100%" />
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/h-run.svg" alt="05 · COMO RODAR: Rodando localmente" width="100%" />
-
-</div>
+## Rodando localmente
 
 Requer [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) e um Postgres (no computador, uma branch `dev` do Neon com um banco terminado em `_dev`).
 
@@ -121,9 +87,12 @@ pnpm dev                     # http://localhost:3000
 | `pnpm db:generate` | Gera uma migração em `drizzle/` depois de mudar `lib/db/schema.ts` |
 | `pnpm db:migrate` | Aplica as migrações no banco do `.env.local` |
 
-### 🔑 Variáveis de ambiente
+### Variáveis de ambiente
 
 Veja [`.env.example`](.env.example).
+
+<details>
+<summary>Ver as 4 variáveis</summary>
 
 | Variável | Descrição | Se não definir |
 |---|---|---|
@@ -132,7 +101,9 @@ Veja [`.env.example`](.env.example).
 | `RATE_LIMIT_SECRET` | Chave do HMAC que embaralha o IP na contagem de flores e de pedidos para apagar. Uma diferente por ambiente. Obrigatória em produção. | No computador e no CI, cada servidor sorteia a sua; no deploy de produção, o build falha |
 | `NEXT_PUBLIC_SITE_URL` | URL pública do site, para Open Graph, robots e sitemap. Sem barra no final. | Usa `https://mimoflor.vercel.app` |
 
-### 🧪 Testes
+</details>
+
+### Testes
 
 ```bash
 pnpm test        # Vitest
@@ -145,13 +116,10 @@ O Playwright cria uma flor pela interface, abre o link num navegador limpo, conf
 
 Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
 
-<br />
+## Estrutura
 
-<div align="center">
-
-<img src="docs/assets/h-estrutura.svg" alt="06 · ESTRUTURA: Estrutura" width="100%" />
-
-</div>
+<details>
+<summary>Ver a árvore de pastas</summary>
 
 ```text
 ├── app/
@@ -183,15 +151,9 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 └── e2e/                         Playwright: fluxo completo, navegação, acessibilidade (axe) e prints
 ```
 
-<br />
+</details>
 
-<div align="center">
-
-<img src="docs/assets/h-mais.svg" alt="07 · MAIS: Mais informações" width="100%" />
-
-</div>
-
-### 🔐 Como o link fica curto e sem spoiler
+## Como o link fica curto e sem spoiler
 
 1. O navegador de quem envia monta o presente (flor, nome e bilhete) e cifra com uma chave AES-GCM nova, gerada ali mesmo.
 2. Só o texto cifrado e o IV vão para o servidor, que guarda os dois no Postgres com um código aleatório de 10 letras, válido por 90 dias.
@@ -217,49 +179,32 @@ Limites (`STORE_LIMITS` em `lib/sealed.ts`):
 | Pedidos para apagar, por rede | 30 por hora |
 | Flores vivas no banco | 40 mil (a maior ocupa cerca de 4,5 KB: uns 180 MB, com folga nos 0,5 GB do plano gratuito do Neon). Cheio, a criação é recusada com um aviso até alguma vencer ou ser apagada |
 
-### 🧩 Como adicionar uma nova flor
+## Como adicionar uma nova flor
 
 1. Desenhe a flor em `components/flowers/minha-flor.tsx` num quadro de 320 × 400, com o caule saindo do pé e a cabeça no terço de cima. Use `Stem`, `Leaf`, `Grow` e `Fade` de `shared.tsx`: cada peça recebe o segundo em que nasce.
 2. Inclua o tipo em `FlowerKind`, o nome em `flowerName` e o tempo de abrir em `BLOOM_SECONDS` (`lib/flowers.ts`). O bilhete surpresa espera esse tempo.
 3. Registre o desenho em `DRAWINGS` (`components/flower.tsx`) e, se for aparecer no seletor, em `PICKER`.
 
-### 🌐 Deploy
+## Deploy
 
 Publicado na [Vercel](https://vercel.com), só a partir da `main`. O banco vem da integração Neon da Vercel. O script `vercel-build` roda `drizzle-kit migrate` antes do `next build`, então as migrações sobem junto com o deploy.
 
 > [!IMPORTANT]
 > Defina `RATE_LIMIT_SECRET` na Vercel (um valor diferente por ambiente). Sem ele, o build de produção para. Vale também ligar o alerta de uso de armazenamento no Neon.
 
-### 🧭 Próximos passos
+## Próximos passos
 
 - [ ] Mais flores (tulipa, margarida, orquídea)
 - [ ] Mensagens prontas para datas especiais, como aniversários
 - [ ] E-mail definitivo de privacidade (hoje é provisório)
 
-### 📄 Créditos e licença
+## Créditos e licença
 
 - Distribuído sob a licença **MIT**. Veja o arquivo [LICENSE](LICENSE).
 
 <br />
 
 <div align="center">
-
-<img src="docs/assets/h-autor.svg" alt="08 · AUTOR: Autor" width="100%" />
-
-</div>
-
-<div align="center">
-
-<a href="https://diegonatalo.dev"><img src="docs/assets/btn-portfolio.svg" alt="Portfólio ↗" height="46" /></a>
-<a href="https://www.linkedin.com/in/diegonatalo/"><img src="docs/assets/btn-linkedin.svg" alt="LinkedIn ↗" height="46" /></a>
-<a href="https://github.com/diegonatalo"><img src="docs/assets/btn-github.svg" alt="GitHub ↗" height="46" /></a>
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/footer.svg" alt="© 2026 Diego Natalo. Feito com 💗 para quem quer alegrar o dia de alguém." width="100%" />
-
+<sub>Feito com 💗 para quem quer alegrar o dia de alguém.<br />
+© 2026 Diego Natalo · <a href="https://diegonatalo.dev">Portfólio</a> · <a href="https://www.linkedin.com/in/diegonatalo/">LinkedIn</a> · <a href="https://github.com/diegonatalo">GitHub</a></sub>
 </div>
