@@ -26,7 +26,7 @@ Veja [`.env.example`](.env.example).
 
 | Variável | Descrição | Se não definir |
 |---|---|---|
-| `DATABASE_URL` | Postgres (Neon) com pooling, usado pelo app. No computador, o nome do banco precisa terminar em `_dev`. | O app não guarda flores |
+| `DATABASE_URL` | Postgres (Neon) com pooling, usado pelo app. No computador, fora do `localhost`, o nome do banco precisa terminar em `_dev` ou `_dev_test`. | O app não guarda flores |
 | `DATABASE_URL_UNPOOLED` | Conexão direta, usada pelas migrações. | Usa a `DATABASE_URL` |
 | `RATE_LIMIT_SECRET` | Chave do HMAC que embaralha o IP na contagem de flores e de pedidos para apagar. Uma diferente por ambiente. Obrigatória em produção. | No computador e no CI, cada servidor sorteia a sua; no deploy de produção, o build falha |
 | `NEXT_PUBLIC_SITE_URL` | URL pública do site, para Open Graph, robots e sitemap. Sem barra no final. | Usa `https://mimoflor.vercel.app` |

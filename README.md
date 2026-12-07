@@ -96,7 +96,7 @@ Veja [`.env.example`](.env.example).
 
 | Variável | Descrição | Se não definir |
 |---|---|---|
-| `DATABASE_URL` | Postgres (Neon) com pooling, usado pelo app. No computador, o nome do banco precisa terminar em `_dev`. | O app não guarda flores |
+| `DATABASE_URL` | Postgres (Neon) com pooling, usado pelo app. No computador, fora do `localhost`, o nome do banco precisa terminar em `_dev` ou `_dev_test`. | O app não guarda flores |
 | `DATABASE_URL_UNPOOLED` | Conexão direta, usada pelas migrações. | Usa a `DATABASE_URL` |
 | `RATE_LIMIT_SECRET` | Chave do HMAC que embaralha o IP na contagem de flores e de pedidos para apagar. Uma diferente por ambiente. Obrigatória em produção. | No computador e no CI, cada servidor sorteia a sua; no deploy de produção, o build falha |
 | `NEXT_PUBLIC_SITE_URL` | URL pública do site, para Open Graph, robots e sitemap. Sem barra no final. | Usa `https://mimoflor.vercel.app` |
@@ -183,7 +183,7 @@ Limites (`STORE_LIMITS` em `lib/sealed.ts`):
 
 1. Desenhe a flor em `components/flowers/minha-flor.tsx` num quadro de 320 × 400, com o caule saindo do pé e a cabeça no terço de cima. Use `Stem`, `Leaf`, `Grow` e `Fade` de `shared.tsx`: cada peça recebe o segundo em que nasce.
 2. Inclua o tipo em `FlowerKind`, o nome em `flowerName` e o tempo de abrir em `BLOOM_SECONDS` (`lib/flowers.ts`). O bilhete surpresa espera esse tempo.
-3. Registre o desenho em `DRAWINGS` (`components/flower.tsx`) e, se for aparecer no seletor, em `PICKER`.
+3. Registre o desenho em `DRAWINGS` (`components/flower.tsx`) e, se for aparecer no seletor, inclua-o em `PICKER` (`lib/flowers.ts`).
 
 ## Deploy
 
@@ -196,7 +196,6 @@ Publicado na [Vercel](https://vercel.com), só a partir da `main`. O banco vem d
 
 - [ ] Mais flores (tulipa, margarida, orquídea)
 - [ ] Mensagens prontas para datas especiais, como aniversários
-- [ ] E-mail definitivo de privacidade (hoje é provisório)
 
 ## Créditos e licença
 
