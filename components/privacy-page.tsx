@@ -82,21 +82,28 @@ const sections: LegalSection[] = [
     id: "compartilhamento",
     title: "Com quem compartilhamos",
     content: (
-      <ul className="list-disc space-y-3 pl-5">
-        <li>
-          <strong>Vercel</strong>: hospedagem do site. Registra dados técnicos de acesso, como IP, navegador e o endereço da
-          página (sem a chave, que fica depois do <code>#</code>).
-        </li>
-        <li>
-          <strong>Neon</strong>: banco de dados Postgres, em São Paulo, onde ficam a flor cifrada, o código do token de
-          exclusão e a contagem por rede.
-        </li>
-        <li>
-          <strong>O app que você escolher para enviar o link</strong>, como o WhatsApp (Meta): recebe o link completo, com a
-          chave, quando você o usa para enviar a flor. Pelo botão &quot;WhatsApp&quot; sem a folha de compartilhar, o link passa
-          pelo endereço <code>wa.me</code>, nos servidores da Meta.
-        </li>
-      </ul>
+      <>
+        <ul className="list-disc space-y-3 pl-5">
+          <li>
+            <strong>Vercel</strong>: hospedagem do site. Registra dados técnicos de acesso, como IP, navegador e o endereço da
+            página (sem a chave, que fica depois do <code>#</code>).
+          </li>
+          <li>
+            <strong>Neon</strong>: banco de dados Postgres, em São Paulo, onde ficam a flor cifrada, o código do token de
+            exclusão e a contagem por rede.
+          </li>
+          <li>
+            <strong>O app que você escolher para enviar o link</strong>, como o WhatsApp (Meta): recebe o link completo, com a
+            chave, quando você o usa para enviar a flor. Pelo botão &quot;WhatsApp&quot; sem a folha de compartilhar, o link passa
+            pelo endereço <code>wa.me</code>, nos servidores da Meta.
+          </li>
+        </ul>
+        <p className="mt-3">
+          O banco e o servidor que lê e grava ficam em <strong>São Paulo</strong>. Mas a Vercel e o Neon são empresas
+          estrangeiras e <strong>podem tratar dados fora do Brasil</strong>, por exemplo em suporte, manutenção e registros
+          técnicos (transferência internacional, LGPD, art. 33). A flor continua cifrada, e nenhum deles tem a chave.
+        </p>
+      </>
     ),
   },
   {
@@ -131,7 +138,7 @@ export const PrivacyPage = () => (
     <LegalPage
       title="Privacidade"
       summary={`Resumo: o ${SITE_NAME} não tem conta nem cookies. A flor é cifrada no seu aparelho, guardada por ${STORE_LIMITS.days} dias, e só quem tem o link consegue ler.`}
-      updatedAt="2026-12-03"
+      updatedAt="2026-12-08"
       sections={sections}
     />
   </LegalLayout>
