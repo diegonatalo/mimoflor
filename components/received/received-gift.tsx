@@ -134,7 +134,7 @@ const GiftReveal = ({ gift, senderTools }: { gift: Gift; senderTools: ReactNode 
           </h1>
           <p className="mt-1.5 text-[15px] text-muted">De alguém que pensou em você hoje.</p>
           <div className="relative mt-6 grid size-[280px] place-items-center">
-            <div className="halo w-[320px]" aria-hidden="true" />
+            <div className="halo w-[320px] max-w-[100vw]" aria-hidden="true" />
             {[260, 212, 168].map((size, i) => (
               <span
                 key={size}
@@ -166,7 +166,7 @@ const GiftReveal = ({ gift, senderTools }: { gift: Gift; senderTools: ReactNode 
     <Shell brand>
       <div className="flex flex-1 flex-col items-center">
         <div className="relative grid place-items-center">
-          <div className="halo w-[340px] lg:w-[460px]" aria-hidden="true" />
+          <div className="halo w-[340px] max-w-[100vw] lg:w-[460px]" aria-hidden="true" />
           <Flower key={bloom} flower={gift.flower} className={cn("relative", gift.note ? "w-[208px]" : "w-[272px] lg:w-[300px]")} />
         </div>
         <h1

@@ -19,7 +19,8 @@ export const fillFlower = async (page: Page, { flower, to, note }: FlowerOptions
 export const createFlower = async (page: Page, options: FlowerOptions = {}) => {
   await fillFlower(page, options);
   await page.getByRole("button", { name: "Enviar flor" }).click();
-  await expect(page.getByRole("heading", { name: "Agora, a melhor parte." })).toBeVisible();
+  // guardar a flor vai ao banco de dev (remoto): com vários workers ao mesmo tempo passa dos 5 s
+  await expect(page.getByRole("heading", { name: "Agora, a melhor parte." })).toBeVisible({ timeout: 15_000 });
   return page.getByRole("textbox", { name: "Link da flor" }).inputValue();
 };
 

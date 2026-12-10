@@ -67,7 +67,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-5 pb-10 lg:max-w-4xl lg:flex-row lg:items-center lg:gap-12">
       <div className="relative flex flex-col items-center gap-1 overflow-hidden rounded-[32px] border border-line bg-surface px-5 pb-5 pt-[18px] shadow-soft lg:flex-1 lg:py-10">
-        <div className="halo w-[320px] lg:w-[520px]" aria-hidden="true" />
+        <div className="halo w-[320px] max-w-[100vw] lg:w-[520px]" aria-hidden="true" />
         <Flower flower={gift.flower} className="relative w-[156px] lg:w-[260px]" />
         <p className="relative mt-1 max-w-full wrap-anywhere font-serif text-2xl italic leading-tight lg:text-3xl">{gift.to ? `Para ${gift.to}` : "Pra você"}</p>
         {gift.note && (

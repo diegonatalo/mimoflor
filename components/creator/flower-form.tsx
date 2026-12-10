@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type FormEvent } from "react";
+import { useEffect, useId, useRef, type FormEvent } from "react";
 import { Flower } from "@/components/flower";
 import { ArrowIcon } from "@/components/icons";
 import { INPUT, PRIMARY_BUTTON } from "@/components/ui";
@@ -26,21 +26,38 @@ type FlowerFormProps = {
    */
   replacePrevious?: boolean;
   onReplacePreviousChange?: (replace: boolean) => void;
+  /**
+   * Leva o foco à flor marcada ao montar. Para quando a pessoa volta do painel de envio
+   * ("Mudar a flor", "Criar outra flor"): o botão que tinha o foco sumiu.
+   */
+  focusOnMount?: boolean;
 };
 
-/** Escolha da flor, para quem é e o bilhete surpresa. */
-export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replacePrevious, onReplacePreviousChange }: FlowerFormProps) => {
+/**
+ * Escolha da flor, para quem é e o bilhete surpresa.
+ *
+ * Durante o envio o botão fica `aria-disabled` (não `disabled`): assim ele mantém o foco, e
+ * a pessoa pode tentar de novo ali mesmo se der erro. O envio repetido é ignorado.
+ */
+export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replacePrevious, onReplacePreviousChange, focusOnMount }: FlowerFormProps) => {
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (focusOnMount) formRef.current?.querySelector<HTMLInputElement>("input[type=radio]:checked")?.focus();
+    // só ao montar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // ids por instância: com cacheComponents a tela escondida continua no DOM
   const id = useId();
   const ids = { flower: `${id}-flor`, kind: `${id}-tipo`, color: `${id}-cor`, to: `${id}-para`, note: `${id}-bilhete`, hint: `${id}-bilhete-dica`, replace: `${id}-substituir`, replaceHint: `${id}-substituir-dica` };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit();
+    if (!sending) onSubmit();
   };
   const thumb = (id: (typeof PICKER)[number]["id"]): FlowerKind => (id === "rose" ? draft.roseKind : id);
 
   return (
     <form
+      ref={formRef}
       onSubmit={submit}
       className="flex w-full max-w-md flex-col gap-3 rounded-[28px] border border-line bg-surface p-4 shadow-soft lg:gap-4 lg:p-6"
     >
@@ -76,7 +93,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
       </fieldset>
 
       {(draft.picker === "rose" || draft.picker === "bouquet") && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {draft.picker === "bouquet" && (
             <p className="text-sm font-semibold text-muted" aria-hidden="true">
               Cor das rosas
@@ -199,7 +216,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
         </p>
       )}
 
-      <button type="submit" disabled={sending} className={cn(PRIMARY_BUTTON, "w-full")}>
+      <button type="submit" aria-disabled={sending} className={cn(PRIMARY_BUTTON, "w-full")}>
         {sending ? "Guardando a flor…" : "Enviar flor"}
         {!sending && <ArrowIcon />}
       </button>

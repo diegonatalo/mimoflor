@@ -16,6 +16,8 @@
   --ink: #221a30;
   --muted: #5f566e;
   --line: #e3dbeb;
+  /* borda dos campos: 3:1 contra o cartão e o fundo do bilhete (WCAG 1.4.11) */
+  --field-line: #8a809b;
   --accent: #c22f62;
   --accent-ink: #ffffff;
   --accent-soft: #fbe7ef;
@@ -32,6 +34,7 @@
   --ink: #f3eef8;
   --muted: #ada4be;
   --line: #342a45;
+  --field-line: #75698b;
   --accent: #ff7fa6;
   --accent-ink: #2a0a17;
   --accent-soft: #3a1d2c;
@@ -48,6 +51,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-field-line: var(--field-line);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
@@ -93,9 +97,12 @@ body {
   }
 }
 
-/* o convite pulsa devagar, chamando o toque */
+/*
+ * o convite pulsa duas vezes, chamando o toque, e para: com os atrasos dos anéis (até 0,8 s)
+ * o movimento fica abaixo de 5 s, sem precisar de botão de pausa (WCAG 2.2.2)
+ */
 .seal-ring {
-  animation: seal-ring 3.2s ease-in-out infinite;
+  animation: seal-ring 2s ease-in-out 2;
 }
 
 @keyframes seal-ring {
