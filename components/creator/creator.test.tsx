@@ -214,6 +214,35 @@ describe("Creator", () => {
     render(<Creator />);
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Muitas flores em pouco tempo");
-    expect(screen.getByRole("button", { name: "Enviar flor" })).toBeEnabled();
+    const button = screen.getByRole("button", { name: "Enviar flor" });
+    expect(button).toHaveAttribute("aria-disabled", "false");
+    // o botão nunca fica disabled durante o envio, então o foco continua nele
+    expect(button).toHaveFocus();
+  });
+
+  it("enquanto envia, o botão fica aria-disabled e ignora um segundo envio", async () => {
+    let finish: (value: { ok: true; id: string }) => void = () => {};
+    send.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    const busy = await screen.findByRole("button", { name: "Guardando a flor…" });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).toHaveFocus();
+    await user.click(busy);
+    expect(send).toHaveBeenCalledTimes(1);
+    finish({ ok: true, id: "abcDEF1234" });
+    expect(await screen.findByRole("heading", { name: "Agora, a melhor parte." })).toBeInTheDocument();
+  });
+
+  it.each(["Mudar a flor", "Criar outra flor"])("%s leva o foco à flor marcada no formulário", async (name) => {
+    send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("radio", { name: "Lírio" }));
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name }));
+    const expected = name === "Mudar a flor" ? "Lírio" : "Rosa";
+    expect(screen.getByRole("radio", { name: expected })).toHaveFocus();
   });
 });

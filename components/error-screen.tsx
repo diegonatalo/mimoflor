@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { ReplayIcon } from "@/components/icons";
 import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui";
@@ -22,15 +22,31 @@ const Drooping = () => (
   </svg>
 );
 
+/**
+ * Tela de erro. O elemento que tinha o foco some junto com a tela que quebrou, então o foco
+ * vai para o título: o leitor de tela lê "Algo murchou por aqui" e o Tab segue para os botões.
+ */
 export const ErrorScreen = ({ error, retry }: ErrorScreenProps) => {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     console.error(error);
   }, [error]);
 
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
   return (
     <main id="conteudo" className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-3 px-5 py-10 text-center">
       <Drooping />
-      <h1 className="mt-2.5 font-serif text-[34px] font-medium leading-tight tracking-[-0.01em]">Algo murchou por aqui</h1>
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className="mt-2.5 font-serif text-[34px] font-medium leading-tight tracking-[-0.01em] focus:outline-none"
+      >
+        Algo murchou por aqui
+      </h1>
       <p className="max-w-[300px] text-base leading-normal text-muted">
         Não foi culpa sua. Às vezes a flor só precisa de mais um segundo.
       </p>

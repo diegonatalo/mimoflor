@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoA11yViolations } from "./axe";
+import { expectNoA11yViolations, expectNoHorizontalScroll } from "./axe";
 import { createFlower, title } from "./fixtures";
 
 type Scheme = "light" | "dark";
@@ -58,3 +58,58 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
   });
 }
+
+// Reflow (WCAG 1.4.10): a 320 px (zoom de 400%) nenhuma tela rola para o lado.
+test.describe("320×640 sem rolagem horizontal", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  for (const { path, heading } of PAGES) {
+    test(path, async ({ page }) => {
+      await page.goto(path);
+      await expect(title(page, heading)).toBeAttached();
+      await expectNoHorizontalScroll(page);
+    });
+  }
+
+  test("painel de envio, convite e flor aberta", async ({ page, browser }) => {
+    // /app começa com a Rosa, que mostra o tipo e as cores na mesma linha
+    await page.goto("/app");
+    await expect(page.getByRole("group", { name: "Cor da rosa" })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+
+    const link = await createFlower(page, { to: "Ana", note: NOTE });
+    await expectNoHorizontalScroll(page);
+
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    const other = await context.newPage();
+    await other.goto(link);
+    await expect(title(other, "chegou uma flor pra você")).toBeVisible();
+    await expectNoHorizontalScroll(other);
+    await other.getByRole("button", { name: "Abrir a flor" }).click();
+    await expect(other.getByText(NOTE)).toBeVisible({ timeout: 8_000 });
+    await expectNoHorizontalScroll(other);
+    await context.close();
+  });
+});
+
+test.describe("foco", () => {
+  test("Mudar a flor e Criar outra flor levam o foco à flor marcada", async ({ page }) => {
+    await createFlower(page, { flower: "Lírio" });
+    await page.getByRole("button", { name: "Mudar a flor" }).click();
+    await expect(page.getByRole("radio", { name: "Lírio" })).toBeFocused();
+
+    await page.getByRole("button", { name: "Enviar flor" }).click();
+    await page.getByRole("button", { name: "Criar outra flor" }).click();
+    await expect(page.getByRole("radio", { name: "Rosa" })).toBeFocused();
+  });
+
+  test("com a rede falhando, o foco fica no botão de enviar", async ({ page }) => {
+    await page.goto("/app");
+    await page.route("**/app", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    const button = page.getByRole("button", { name: "Enviar flor" });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: "Não deu para enviar agora" })).toBeVisible();
+    await expect(button).toBeFocused();
+  });
+});

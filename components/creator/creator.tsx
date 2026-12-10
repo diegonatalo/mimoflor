@@ -45,6 +45,8 @@ export const Creator = () => {
   const [sent, setSent] = useState<Sent | null>(null);
   const [previous, setPrevious] = useState<Previous | null>(null);
   const [replacePrevious, setReplacePrevious] = useState(true);
+  // depois de voltar do painel, o formulário leva o foco à flor marcada
+  const [returned, setReturned] = useState(false);
 
   const flower = choiceOf(draft);
   const change = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
@@ -91,18 +93,20 @@ export const Creator = () => {
             onBack={() => {
               setPrevious({ id: sent.id, deleteToken: sent.deleteToken });
               setReplacePrevious(true);
+              setReturned(true);
               setSent(null);
             }}
             onRestart={() => {
               setSent(null);
               setPrevious(null);
               setDraft(INITIAL_DRAFT);
+              setReturned(true);
             }}
           />
         ) : (
           <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-5 pb-8 lg:flex-row lg:justify-center lg:gap-12 lg:pb-12">
             <section aria-label="Prévia da flor" className="relative flex flex-col items-center gap-2.5 lg:flex-1">
-              <div className="halo w-[300px] lg:w-[620px]" aria-hidden="true" />
+              <div className="halo w-[300px] max-w-[100vw] lg:w-[620px]" aria-hidden="true" />
               <Flower
                 key={`${flower.kind}-${flower.color}`}
                 flower={flower}
@@ -120,6 +124,7 @@ export const Creator = () => {
               error={error}
               replacePrevious={previous ? replacePrevious : undefined}
               onReplacePreviousChange={setReplacePrevious}
+              focusOnMount={returned}
             />
           </div>
         )}

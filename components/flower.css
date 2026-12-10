@@ -9,8 +9,12 @@
   transform-origin: 50% 100%;
 }
 
+/*
+ * Um balanço só, de 4 s, depois de nascer: movimento que começa sozinho e dura mais de 5 s
+ * precisaria de botão de pausa (WCAG 2.2.2), e a prévia fica ao lado do formulário.
+ */
 .flower-bloom {
-  animation: flower-sway 7s ease-in-out var(--sway-delay, 3s) infinite;
+  animation: flower-sway 4s ease-in-out var(--sway-delay, 3s) 1;
 }
 
 .flower-bloom .fl-stem {
@@ -52,11 +56,10 @@
 }
 
 @keyframes flower-sway {
-  0%,
-  100% {
+  25% {
     rotate: -1.2deg;
   }
-  50% {
+  75% {
     rotate: 1.2deg;
   }
 }
