@@ -26,14 +26,15 @@ const sections: LegalSection[] = [
           bilhete antes de mandar qualquer coisa. Guardamos só esse texto cifrado, que não conseguimos ler, para entregá-lo
           a quem abrir o link (execução do serviço que você pediu). Junto com ele fica um código embaralhado (SHA-256) do
           token de exclusão, que serve só para conferir o pedido de quem quiser apagar a flor. Tudo é apagado depois de{" "}
-          {STORE_LIMITS.days} dias, ou antes, se você apagar a flor. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
+          {STORE_LIMITS.days} dias, ou antes, se você apagar a flor: a limpeza automática roda sempre que alguém abre, envia
+          ou apaga uma flor. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
           versão anterior é apagada do mesmo jeito assim que a nova estiver guardada, a menos que você desmarque essa opção.
         </li>
         <li>
           <strong>Uma contagem por rede.</strong> Para evitar abuso, contamos quantas flores e quantos pedidos para apagar
           saem de cada rede (o endereço IPv4, ou a faixa do IPv6) por hora, quantas flores saem dela e da faixa maior em
           volta dela por dia, e quantas flores o site todo recebe por hora. O IP não é guardado: vira um código embaralhado
-          (HMAC) que não dá para desfazer. Cada contagem é apagada na limpeza seguinte, um dia depois de vencer (legítimo
+          (HMAC, com uma chave secreta guardada à parte), que não dá para desfazer sem essa chave. Cada contagem é apagada na limpeza seguinte, um dia depois de vencer (legítimo
           interesse: segurança do serviço).
         </li>
         <li>
@@ -85,11 +86,11 @@ const sections: LegalSection[] = [
       <>
         <ul className="list-disc space-y-3 pl-5">
           <li>
-            <strong>Vercel</strong>: hospedagem do site. Registra dados técnicos de acesso, como IP, navegador e o endereço da
+            <strong>Vercel</strong> (Vercel Inc., Estados Unidos): hospedagem do site. Registra dados técnicos de acesso, como IP, navegador e o endereço da
             página (sem a chave, que fica depois do <code>#</code>).
           </li>
           <li>
-            <strong>Neon</strong>: banco de dados Postgres, em São Paulo, onde ficam a flor cifrada, o código do token de
+            <strong>Neon</strong> (Neon Inc., Estados Unidos): banco de dados Postgres, na região de São Paulo (AWS sa-east-1), onde ficam a flor cifrada, o código do token de
             exclusão e a contagem por rede.
           </li>
           <li>
@@ -99,8 +100,8 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p className="mt-3">
-          O banco e o servidor que lê e grava ficam em <strong>São Paulo</strong>. Mas a Vercel e o Neon são empresas
-          estrangeiras e <strong>podem tratar dados fora do Brasil</strong>, por exemplo em suporte, manutenção e registros
+          O banco e o servidor que lê e grava ficam em <strong>São Paulo</strong>. Mas a Vercel e o Neon são empresas dos
+          Estados Unidos e <strong>podem tratar dados lá</strong>, por exemplo em suporte, manutenção e registros
           técnicos (transferência internacional, LGPD, art. 33). A flor continua cifrada, e nenhum deles tem a chave.
         </p>
       </>
@@ -138,7 +139,7 @@ export const PrivacyPage = () => (
     <LegalPage
       title="Privacidade"
       summary={`Resumo: o ${SITE_NAME} não tem conta nem cookies. A flor é cifrada no seu aparelho, guardada por ${STORE_LIMITS.days} dias, e só quem tem o link consegue ler.`}
-      updatedAt="2026-12-08"
+      updatedAt="2026-12-10"
       sections={sections}
     />
   </LegalLayout>
