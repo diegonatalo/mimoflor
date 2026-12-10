@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGift, deleteGift } from "@/lib/data/actions";
+import { resetCleanupClock } from "@/lib/data/cleanup";
 import * as schema from "@/lib/db/schema";
 import { newDeleteToken } from "@/lib/delete-token";
 import { assertDevDatabase } from "@/lib/dev-database";
@@ -25,12 +26,18 @@ const testSchema = `actions_test_${Date.now().toString(36)}`;
 
 // segredo fixo, para o teste saber qual é a chave de cada contagem (lido no import das ações)
 const SECRET = vi.hoisted(() => (process.env.RATE_LIMIT_SECRET = "segredo-do-teste"));
-const shared = vi.hoisted(() => ({ db: null as unknown as object, ip: "203.0.113.1" }));
+const shared = vi.hoisted(() => ({
+  db: null as unknown as object,
+  ip: "203.0.113.1",
+  after: [] as (() => Promise<unknown>)[],
+}));
 
 // `db` aponta para a conexão do teste, aberta só no beforeAll
 vi.mock("@/lib/db", () => ({
   db: new Proxy({}, { get: (_, key) => Reflect.get(shared.db, key) }),
 }));
+// o que a ação deixa para depois da resposta (`after`) fica guardado para o teste rodar
+vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => shared.after.push(task) }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": shared.ip }),
 }));
@@ -223,6 +230,26 @@ describe.skipIf(!url)("ações das flores (limite ligado)", () => {
        FROM gifts WHERE id = '${(result as { id: string }).id}'`,
     );
     expect(gift).toEqual({ has_hash: true, expires: true });
+  });
+
+  it("apagar uma flor também faz a faxina, depois da resposta", async () => {
+    resetCleanupClock();
+    shared.after = [];
+    await client.query(
+      `INSERT INTO gifts (id, ciphertext, iv, expires_at) VALUES ('vencida-2', 'x', 'y', now() - interval '1 minute')`,
+    );
+    const input = sealed();
+    const created = await createGift(input);
+    if (!created.ok) throw new Error(created.error);
+    await client.query(
+      `INSERT INTO gifts (id, ciphertext, iv, expires_at) VALUES ('vencida-3', 'x', 'y', now() - interval '1 minute')`,
+    );
+
+    expect(await deleteGift(created.id, input.deleteToken)).toEqual({ ok: true });
+    expect(await rows(`SELECT id FROM gifts WHERE id = 'vencida-3'`)).toEqual([{ id: "vencida-3" }]);
+    expect(shared.after).toHaveLength(1);
+    await shared.after[0]();
+    expect(await rows(`SELECT id FROM gifts WHERE id = 'vencida-3'`)).toEqual([]);
   });
 
   it("apaga a flor só com o token certo", async () => {

@@ -1,9 +1,11 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { clientIp } from "@/lib/client-ip";
+import { purgeExpired, purgeExpiredSometimes } from "@/lib/data/cleanup";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
 import { hashDeleteToken } from "@/lib/delete-token";
@@ -79,8 +81,7 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
     if (refused) return { ok: false, error: refused };
 
     // faxina: links vencidos e contagens antigas saem do banco
-    await db.delete(gifts).where(lt(gifts.expiresAt, sql`now()`));
-    await db.delete(rateLimits).where(lt(rateLimits.resetAt, sql`now() - interval '1 day'`));
+    await purgeExpired();
 
     const id = newGiftId();
     await db.insert(gifts).values({
@@ -113,6 +114,8 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
 export async function deleteGift(id: unknown, token: unknown): Promise<DeleteGiftResult> {
   const parsed = deleteGiftInputSchema.safeParse({ id, token });
   if (!parsed.success) return { ok: false, error: "Este pedido para apagar não está completo." };
+  // a faxina também roda aqui, depois da resposta (lib/data/cleanup.ts)
+  after(() => purgeExpiredSometimes());
 
   try {
     if (!(await underDeleteLimit())) {
