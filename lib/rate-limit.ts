@@ -8,6 +8,14 @@ import { blockOf, networkOf } from "@/lib/client-ip";
  */
 export type RateLimitScope = "create" | "create-day" | "create-block-day" | "delete";
 
+/**
+ * Os limites de ritmo ficam ligados, a não ser com GIFT_RATE_LIMIT=off, que o E2E usa porque
+ * todos os testes saem do mesmo IP. Ela nunca vale em produção na Vercel: uma variável copiada
+ * por engano não desliga os limites do site.
+ */
+export const rateLimitsOn = (env: Record<string, string | undefined> = process.env): boolean =>
+  env.GIFT_RATE_LIMIT !== "off" || env.VERCEL_ENV === "production";
+
 /** Chave do site todo: não é HMAC de IP nenhum, então nunca colide com a de um IP. */
 export const ALL_KEY = "all";
 

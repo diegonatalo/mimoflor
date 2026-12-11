@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ALL_KEY, rateLimitKey } from "@/lib/rate-limit";
+import { ALL_KEY, rateLimitKey, rateLimitsOn } from "@/lib/rate-limit";
 
 describe("rateLimitKey", () => {
   it("é a mesma para o mesmo IP e não traz o IP", () => {
@@ -46,5 +46,18 @@ describe("rateLimitKey", () => {
   it("sem IP, todos dividem a mesma chave, que não é a do site todo", () => {
     expect(rateLimitKey("segredo", null, "create")).toBe(rateLimitKey("segredo", null, "create"));
     expect(rateLimitKey("segredo", null, "create")).not.toBe(ALL_KEY);
+  });
+});
+
+describe("rateLimitsOn", () => {
+  it("fica ligado sem a variável e desliga com GIFT_RATE_LIMIT=off (o E2E)", () => {
+    expect(rateLimitsOn({})).toBe(true);
+    expect(rateLimitsOn({ GIFT_RATE_LIMIT: "" })).toBe(true);
+    expect(rateLimitsOn({ GIFT_RATE_LIMIT: "off" })).toBe(false);
+    expect(rateLimitsOn({ GIFT_RATE_LIMIT: "off", VERCEL_ENV: "preview" })).toBe(false);
+  });
+
+  it("em produção na Vercel, GIFT_RATE_LIMIT=off não desliga nada", () => {
+    expect(rateLimitsOn({ GIFT_RATE_LIMIT: "off", VERCEL_ENV: "production" })).toBe(true);
   });
 });

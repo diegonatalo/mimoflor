@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
 import { hashDeleteToken } from "@/lib/delete-token";
 import { newGiftId } from "@/lib/gift-id";
-import { ALL_KEY, type RateLimitScope, rateLimitKey } from "@/lib/rate-limit";
+import { ALL_KEY, type RateLimitScope, rateLimitKey, rateLimitsOn } from "@/lib/rate-limit";
 import { createGiftInputSchema, deleteGiftInputSchema } from "@/lib/schema";
 import { STORE_LIMITS } from "@/lib/sealed";
 
@@ -58,7 +58,7 @@ const FULL = "O jardim está cheio agora e não cabe mais nenhuma flor. Tente de
  * (assim quem passou do limite da hora não gasta o do dia nem o do site). `null` quando cabe.
  */
 const overLimit = async (): Promise<string | null> => {
-  if (process.env.GIFT_RATE_LIMIT === "off") return null;
+  if (!rateLimitsOn()) return null;
   if ((await hit(await networkKey("create"), 1)) > STORE_LIMITS.perHour) return TOO_MANY;
   if ((await hit(await networkKey("create-day"), 24)) > STORE_LIMITS.perDay) return TOO_MANY_TODAY;
   if ((await hit(await networkKey("create-block-day"), 24)) > STORE_LIMITS.blockPerDay) return TOO_MANY_TODAY;
@@ -67,7 +67,7 @@ const overLimit = async (): Promise<string | null> => {
 };
 
 const underDeleteLimit = async (): Promise<boolean> => {
-  if (process.env.GIFT_RATE_LIMIT === "off") return true;
+  if (!rateLimitsOn()) return true;
   return (await hit(await networkKey("delete"), 1)) <= STORE_LIMITS.deletesPerHour;
 };
 

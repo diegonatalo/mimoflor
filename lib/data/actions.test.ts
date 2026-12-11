@@ -214,6 +214,14 @@ describe.skipIf(!url)("ações das flores (limite ligado)", () => {
     expect(after).toBe(before);
   });
 
+  it("em produção na Vercel, GIFT_RATE_LIMIT=off é ignorado e a flor conta", async () => {
+    vi.stubEnv("GIFT_RATE_LIMIT", "off");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(await createGift(sealed())).toMatchObject({ ok: true });
+    expect(await rows(`SELECT hits FROM rate_limits WHERE key = '${keyOf("create")}'`)).toEqual([{ hits: 1 }]);
+    vi.stubEnv("VERCEL_ENV", "");
+  });
+
   it("a faxina tira links vencidos e contagens com mais de um dia", async () => {
     await client.query(
       `INSERT INTO gifts (id, ciphertext, iv, expires_at) VALUES ('vencida', 'x', 'y', now() - interval '1 minute')`,
