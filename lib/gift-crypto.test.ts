@@ -21,7 +21,8 @@ describe("sealGift e openGift", () => {
   it("o texto cifrado não revela a mensagem", async () => {
     const { ciphertext } = await sealGift(GIFT);
     const text = new TextDecoder().decode(fromBase64Url(ciphertext)!);
-    expect(text).not.toContain("Ana");
+    // com aspas: 3 bytes soltos como "Ana" podem sair por acaso nos bytes aleatórios
+    expect(text).not.toContain('"Ana"');
     expect(text).not.toContain("Lembrei");
   });
 

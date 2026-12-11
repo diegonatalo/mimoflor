@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Creator } from "@/components/creator/creator";
+import { fromBase64Url } from "@/lib/base64url";
 import { createGift, deleteGift } from "@/lib/data/actions";
 import { isDeleteToken } from "@/lib/delete-token";
 import { openGift } from "@/lib/gift-crypto";
@@ -11,6 +12,15 @@ vi.mock("@/lib/data/actions", () => ({ createGift: vi.fn(), deleteGift: vi.fn() 
 
 const send = vi.mocked(createGift);
 const remove = vi.mocked(deleteGift);
+
+/**
+ * Cola o texto de uma vez. `user.type` re-renderiza o Creator inteiro a cada tecla, e um texto
+ * longo passa do timeout de 5 s numa máquina ocupada (o teste ficava instável).
+ */
+const fill = async (user: ReturnType<typeof userEvent.setup>, name: string, text: string) => {
+  await user.click(screen.getByRole("textbox", { name }));
+  await user.paste(text);
+};
 
 describe("Creator", () => {
   beforeEach(() => {
@@ -52,13 +62,16 @@ describe("Creator", () => {
     render(<Creator />);
 
     await user.type(screen.getByRole("textbox", { name: "Para" }), "Ana");
-    await user.type(screen.getByRole("textbox", { name: "Bilhete surpresa" }), "Lembrei de você.");
+    await fill(user, "Bilhete surpresa", "Lembrei de você.");
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
     expect(await screen.findByRole("heading", { name: "Agora, a melhor parte." })).toBeInTheDocument();
     const { deleteToken, ...sealed } = send.mock.calls[0][0] as { ciphertext: string; iv: string; deleteToken: string };
     expect(Object.keys(sealed).sort()).toEqual(["ciphertext", "iv"]);
-    expect(JSON.stringify(sealed)).not.toContain("Ana");
+    // o nome e o bilhete não saem em claro (nos bytes, não no Base64URL, onde "Ana" pode aparecer por acaso)
+    const bytes = new TextDecoder().decode(fromBase64Url(sealed.ciphertext)!);
+    expect(bytes).not.toContain('"Ana"');
+    expect(bytes).not.toContain("Lembrei de você.");
     expect(isDeleteToken(deleteToken)).toBe(true);
     // o token fica com quem enviou, para apagar a flor depois
     expect(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}").abcDEF1234.token).toBe(deleteToken);
@@ -92,13 +105,13 @@ describe("Creator", () => {
     remove.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
     render(<Creator />);
-    await user.type(screen.getByRole("textbox", { name: "Para" }), "Ana");
+    await fill(user, "Para", "Ana");
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
 
     expect(screen.getByRole("checkbox", { name: "Apagar a versão anterior ao enviar" })).toBeChecked();
     await user.clear(screen.getByRole("textbox", { name: "Para" }));
-    await user.type(screen.getByRole("textbox", { name: "Para" }), "Bia");
+    await fill(user, "Para", "Bia");
     expect(remove).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
@@ -201,7 +214,7 @@ describe("Creator", () => {
     render(<Creator />);
     const to = "B".repeat(40);
 
-    await user.type(screen.getByRole("textbox", { name: "Para" }), to);
+    await fill(user, "Para", to);
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
     expect(await screen.findByText(`Para ${to}`)).toHaveClass("wrap-anywhere");
