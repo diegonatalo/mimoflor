@@ -12,12 +12,12 @@ const subscribeHash = (onChange: () => void) => {
   return () => window.removeEventListener("hashchange", onChange);
 };
 
-/** O que vem depois do `#` na URL (a chave da flor), sem o `#`. */
+/** O que vem depois do `#` na URL (a chave da flor), sem o `#`. `null` até a hidratação: o servidor não vê. */
 export const useLocationHash = () =>
-  useSyncExternalStore(
+  useSyncExternalStore<string | null>(
     subscribeHash,
     () => window.location.hash.slice(1),
-    () => "",
+    () => null,
   );
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";

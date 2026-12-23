@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReceivedGift } from "@/components/received/received-gift";
 import { rememberSentGift } from "@/hooks/use-sent-gifts";
@@ -103,6 +104,13 @@ describe("ReceivedGift", () => {
     await user.click(screen.getByRole("button", { name: "Abrir a flor" }));
     expect(screen.getByRole("heading", { name: `Para ${to}` })).toHaveClass("wrap-anywhere");
     expect(await screen.findByText(note)).toHaveClass("wrap-anywhere");
+  });
+
+  it("até o JavaScript carregar, só diz que está abrindo: o servidor não vê a chave", async () => {
+    const { ciphertext, iv } = await sealGift(GIFT);
+    const html = renderToString(<ReceivedGift id={ID} sealed={{ ciphertext, iv }} />);
+    expect(html).toContain("Abrindo a flor…");
+    expect(html).not.toContain("Este link está incompleto");
   });
 
   it("avisa quando falta a chave no link", async () => {

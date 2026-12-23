@@ -21,6 +21,7 @@
 │   ├── schema.ts                schemas zod do que o servidor recebe
 │   ├── flowers.ts               catálogo das flores e tempo de abrir
 │   ├── flower-geometry.ts       contas dos desenhos (sementes, florzinhas, estames)
+│   ├── page-metadata.ts         título, descrição e imagem da prévia do link
 │   ├── data/actions.ts          guarda a flor cifrada, com limites por rede e teto do banco
 │   ├── data/queries.ts          lê a flor cifrada de um código
 │   └── db/                      schema e conexão (Drizzle + pg)
