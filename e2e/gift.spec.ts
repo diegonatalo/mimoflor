@@ -51,6 +51,24 @@ test("sem a chave, o link avisa que está incompleto", async ({ page }) => {
   await expect(title(page, "Este link está incompleto")).toBeVisible();
 });
 
+test("antes do JavaScript carregar, o link diz que está abrindo, e não que está incompleto", async ({ page, browser }) => {
+  const link = await createFlower(page);
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(other.getByText("Abrindo a flor…")).toBeVisible();
+  await expect(title(other, "Este link está incompleto")).toHaveCount(0);
+  await context.close();
+});
+
+test("a prévia do link é a mesma para toda flor e tem imagem", async ({ page, request }) => {
+  const link = await createFlower(page);
+  const html = await (await request.get(link.split("#")[0], { headers: { "User-Agent": "WhatsApp/2.24" } })).text();
+  expect(html).toMatch(/<meta property="og:image" content="[^"]+\/opengraph-image/);
+  expect(html).toMatch(/<meta name="twitter:image" content="[^"]+\/opengraph-image/);
+  expect(html).toContain('<meta property="og:title" content="Chegou uma flor pra você 🌸"/>');
+});
+
 test("com a chave errada, a flor não abre", async ({ page }) => {
   const link = await createFlower(page);
   const [base, key] = link.split("#");

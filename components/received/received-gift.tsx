@@ -40,6 +40,7 @@ export const ReceivedGift = ({ id, sealed }: { id: string; sealed: Sealed }) => 
   if (deleted) {
     return <Problem focus title="A flor foi apagada" text="Quem abrir o link agora vai ver que ela não está mais aqui." />;
   }
+  if (key === null) return <Opening />;
   if (!key) {
     return <Problem title="Este link está incompleto" text="Falta o final do endereço, onde fica a chave da flor. Peça para enviarem o link inteiro de novo." />;
   }
