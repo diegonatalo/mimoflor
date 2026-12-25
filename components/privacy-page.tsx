@@ -27,9 +27,9 @@ const sections: LegalSection[] = [
           cifragem), que não conseguimos ler, para entregá-lo a quem abrir o link (execução do serviço que você pediu).
           Junto com ele ficam só o código do link, a data em que a flor foi criada, a data em que ela vence, para apagá-la
           no prazo, e um código embaralhado (SHA-256) do token de exclusão, que serve só para conferir o pedido de quem
-          quiser apagar a flor. Tudo é apagado depois de{" "}
-          {STORE_LIMITS.days} dias, ou antes, se você apagar a flor: a limpeza automática roda sempre que alguém abre, envia
-          ou apaga uma flor. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
+          quiser apagar a flor. O link para de funcionar depois de{" "}
+          {STORE_LIMITS.days} dias, e tudo isso sai do banco na primeira limpeza automática depois do prazo, que roda quando
+          alguém abre, envia ou apaga uma flor. Se você apagar a flor antes, sai na hora. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
           versão anterior é apagada do mesmo jeito assim que a nova estiver guardada, a menos que você desmarque essa opção.
         </li>
         <li>
