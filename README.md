@@ -110,9 +110,13 @@ pnpm test        # Vitest
 pnpm test:e2e    # Playwright, contra o build de produção e o Postgres
 ```
 
-O Vitest cobre a cifragem (abre com a chave certa, recusa chave errada e texto adulterado), a validação do presente e do que o servidor guarda, o código curto, a geometria das flores, a tela de criação (bilhete surpresa, envio só do texto cifrado) e a de quem recebe (o que aparece antes do JavaScript, convite, bilhete depois da flor, link sem chave). Contra o Postgres do CI, ele também confere as ações com o limite de flores ligado (por IP e faixa /64 por hora e por dia, por bloco /24 e /48 por dia, o teto do site por hora, o teto de flores vivas, a virada da janela e a faxina), que o E2E deixa desligado.
+O Vitest cobre a cifragem (abre com a chave certa, recusa chave errada e texto adulterado), a validação do presente e do que o servidor guarda, o código curto, a geometria das flores, a tela de criação (bilhete surpresa, envio só do texto cifrado, a pergunta antes de sair) e a de quem recebe (o que aparece antes do JavaScript, convite, bilhete depois da flor, link sem chave).
 
-O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, que a prévia do link tem imagem, que quem enviou consegue apagar a flor e que "Mudar a flor" depois de enviar apaga o link anterior, e passa o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) em todas as telas, da landing à flor aberta, nos temas claro e escuro, sem rolagem lateral a 320 px e com o foco no lugar certo ao voltar ao formulário. No CI, roda contra um Postgres descartável.
+Contra o Postgres do CI, ele também confere as ações com o limite de flores ligado (por IP e faixa /64 por hora e por dia, por bloco /24 e /48 por dia, o teto do site por hora, o teto de flores vivas, a virada da janela e a faxina), que o E2E deixa desligado.
+
+O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, que a prévia do link tem imagem, que recarregar com texto digitado ou link não copiado pede confirmação, que quem enviou consegue apagar a flor e que "Mudar a flor" depois de enviar apaga o link anterior.
+
+Ele também passa o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) em todas as telas, da landing à flor aberta, nos temas claro e escuro, sem rolagem lateral a 320 px e com o foco no lugar certo ao voltar ao formulário. No CI, roda contra um Postgres descartável.
 
 Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
 
@@ -161,11 +165,13 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 3. O link é `/app/f/<código>#<chave>`. O que vem depois do `#` nunca sai do navegador: não chega ao servidor, ao banco nem aos logs.
 4. Quem recebe abre o link, o navegador busca o texto cifrado pelo código e decifra com a chave do `#`.
 5. Para quem enviou poder apagar a flor sem conta, o navegador sorteia também um token de exclusão. O servidor guarda só o SHA-256 dele; o token fica no `localStorage` de quem enviou (`mimoflor:sent-gifts:v1`), e a ação `deleteGift(id, token)` apaga a flor se o hash bater. Em "Mudar a flor" depois de enviar, a versão anterior é apagada assim (com o token dela) logo depois que a nova é guardada, a menos que quem envia desmarque a opção.
+6. O que se digita não é guardado no aparelho, e a chave só existe no link. Por isso o navegador pergunta antes de recarregar ou fechar a aba enquanto houver texto digitado, ou um link que ainda não foi copiado nem compartilhado.
 
 | Peça | Onde fica |
 |---|---|
 | Nome e bilhete | Só dentro do texto cifrado |
 | Texto cifrado e IV | Banco (Neon, São Paulo), por 90 dias |
+| Datas de criação e de vencimento | Banco, junto do texto cifrado |
 | Chave | Só no link, depois do `#` |
 | Token de exclusão | No navegador de quem enviou; no banco, só o SHA-256 |
 | IP de quem cria | Nunca: só um HMAC, para os limites abaixo |

@@ -31,6 +31,9 @@ const expectLinkSelected = () => {
   expect(field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)).toBe(LINK);
 };
 
+/** O navegador perguntaria antes de recarregar ou fechar a aba? */
+const asksBeforeLeaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
 describe("SharePanel", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -84,5 +87,41 @@ describe("SharePanel", () => {
     await click("Enviar pelo WhatsApp ou outro app");
     expect(screen.getByText(/Não deu para compartilhar/)).toBeInTheDocument();
     expectLinkSelected();
+  });
+
+  it("pergunta antes de sair até o link ser copiado", async () => {
+    writeText.mockRejectedValueOnce(new DOMException("negado", "NotAllowedError")).mockResolvedValue(undefined);
+    setup();
+    expect(asksBeforeLeaving()).toBe(true);
+    await click("Copiar");
+    expect(asksBeforeLeaving()).toBe(true);
+
+    await click("Copiar");
+    expect(asksBeforeLeaving()).toBe(false);
+    // continua valendo depois que o botão volta a "Copiar"
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it("copiar à mão, pelo campo do link, também conta", () => {
+    setup();
+    fireEvent.copy(screen.getByRole("textbox", { name: "Link da flor" }));
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it("compartilhar para de perguntar; fechar a folha sem escolher ninguém, não", async () => {
+    const share = vi.fn().mockRejectedValueOnce(new DOMException("cancelado", "AbortError")).mockResolvedValue(undefined);
+    setNavigator("share", share);
+    setup();
+    await click("Enviar pelo WhatsApp ou outro app");
+    expect(asksBeforeLeaving()).toBe(true);
+    await click("Enviar pelo WhatsApp ou outro app");
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it("abrir o WhatsApp pelo wa.me também conta como compartilhar", () => {
+    setup();
+    fireEvent.click(screen.getByRole("link", { name: "WhatsApp" }));
+    expect(asksBeforeLeaving()).toBe(false);
   });
 });
