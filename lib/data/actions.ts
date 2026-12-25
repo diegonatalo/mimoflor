@@ -9,13 +9,14 @@ import { purgeExpired, purgeExpiredSometimes } from "@/lib/data/cleanup";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
 import { hashDeleteToken } from "@/lib/delete-token";
-import { newGiftId } from "@/lib/gift-id";
+import { giftIdFor } from "@/lib/gift-id";
 import { ALL_KEY, type RateLimitScope, rateLimitKey, rateLimitsOn } from "@/lib/rate-limit";
 import { createGiftInputSchema, deleteGiftInputSchema } from "@/lib/schema";
 import { STORE_LIMITS } from "@/lib/sealed";
 
 export type CreateGiftResult = { ok: true; id: string } | { ok: false; error: string };
-export type DeleteGiftResult = { ok: true } | { ok: false; error: string };
+/** `gone`: não há flor para apagar com este código e token (já foi apagada, venceu ou o token é outro). */
+export type DeleteGiftResult = { ok: true } | { ok: false; error: string; gone?: true };
 
 /*
  * Ação pública (não há contas): qualquer um pode chamar, com qualquer coisa.
@@ -71,25 +72,52 @@ const underDeleteLimit = async (): Promise<boolean> => {
   return (await hit(await networkKey("delete"), 1)) <= STORE_LIMITS.deletesPerHour;
 };
 
+/** A flor com este código já é exatamente esta (mesmo token e mesmo texto cifrado) e ainda não venceu. */
+const isStored = async (gift: { id: string; ciphertext: string; iv: string; deleteTokenHash: string }): Promise<boolean> => {
+  const rows = await db
+    .select({ id: gifts.id })
+    .from(gifts)
+    .where(
+      and(
+        eq(gifts.id, gift.id),
+        eq(gifts.deleteTokenHash, gift.deleteTokenHash),
+        eq(gifts.ciphertext, gift.ciphertext),
+        eq(gifts.iv, gift.iv),
+        gt(gifts.expiresAt, sql`now()`),
+      ),
+    );
+  return rows.length > 0;
+};
+
+const NOT_STORED = "Não deu para guardar a flor agora. Tente de novo em instantes.";
+
+/**
+ * Guarda a flor e devolve o código do link. O código sai do token (lib/gift-id.ts), então o mesmo
+ * pedido repetido, quando a primeira resposta se perdeu no caminho, devolve a flor que já está
+ * guardada, sem criar outra nem gastar o limite de novo.
+ */
 export async function createGift(input: unknown): Promise<CreateGiftResult> {
   const parsed = createGiftInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "A flor não chegou inteira. Tente de novo." };
   const { deleteToken, ...sealed } = parsed.data;
 
   try {
+    const gift = { id: await giftIdFor(deleteToken), ...sealed, deleteTokenHash: await hashDeleteToken(deleteToken) };
+    if (await isStored(gift)) return { ok: true, id: gift.id };
+
     const refused = await overLimit();
     if (refused) return { ok: false, error: refused };
 
     // faxina: links vencidos e contagens antigas saem do banco
     await purgeExpired();
 
-    const id = newGiftId();
-    await db.insert(gifts).values({
-      id,
-      ...sealed,
-      deleteTokenHash: await hashDeleteToken(deleteToken),
-      expiresAt: sql`now() + make_interval(days => ${STORE_LIMITS.days})`,
-    });
+    const inserted = await db
+      .insert(gifts)
+      .values({ ...gift, expiresAt: sql`now() + make_interval(days => ${STORE_LIMITS.days})` })
+      .onConflictDoNothing({ target: gifts.id })
+      .returning({ id: gifts.id });
+    // o código já existe: ou o mesmo pedido chegou duas vezes ao mesmo tempo, ou é de outra flor
+    if (inserted.length === 0) return (await isStored(gift)) ? { ok: true, id: gift.id } : { ok: false, error: NOT_STORED };
 
     // Teto do volume: a flor entra primeiro e conta depois, já com as que outros pedidos
     // gravaram ao mesmo tempo. Se passou do teto, ela sai de novo. Duas flores simultâneas na
@@ -99,14 +127,14 @@ export async function createGift(input: unknown): Promise<CreateGiftResult> {
       .from(gifts)
       .where(gt(gifts.expiresAt, sql`now()`));
     if (alive > STORE_LIMITS.stored) {
-      await db.delete(gifts).where(eq(gifts.id, id));
+      await db.delete(gifts).where(eq(gifts.id, gift.id));
       return { ok: false, error: FULL };
     }
 
-    return { ok: true, id };
+    return { ok: true, id: gift.id };
   } catch (error) {
     console.error(error);
-    return { ok: false, error: "Não deu para guardar a flor agora. Tente de novo em instantes." };
+    return { ok: false, error: NOT_STORED };
   }
 }
 
@@ -125,7 +153,7 @@ export async function deleteGift(id: unknown, token: unknown): Promise<DeleteGif
       .delete(gifts)
       .where(and(eq(gifts.id, parsed.data.id), eq(gifts.deleteTokenHash, await hashDeleteToken(parsed.data.token))))
       .returning({ id: gifts.id });
-    if (deleted.length === 0) return { ok: false, error: "Esta flor já foi apagada ou venceu." };
+    if (deleted.length === 0) return { ok: false, gone: true, error: "Esta flor já foi apagada ou venceu." };
     return { ok: true };
   } catch (error) {
     console.error(error);

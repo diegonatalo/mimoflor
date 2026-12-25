@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Flower } from "@/components/flower";
 import { INITIAL_DRAFT, choiceOf, giftFromDraft, type Draft } from "@/lib/creator";
@@ -10,7 +10,7 @@ import { createGift, deleteGift } from "@/lib/data/actions";
 import { newDeleteToken } from "@/lib/delete-token";
 import { flowerName } from "@/lib/flowers";
 import type { Gift } from "@/lib/gift";
-import { sealGift } from "@/lib/gift-crypto";
+import { sealGift, type Sealed } from "@/lib/gift-crypto";
 import { giftUrl } from "@/lib/share";
 import { FlowerForm } from "./flower-form";
 import { SharePanel } from "./share-panel";
@@ -18,6 +18,8 @@ import { SharePanel } from "./share-panel";
 type Sent = { gift: Gift; link: string; id: string; deleteToken: string; notice?: string };
 /** A flor já enviada que a nova versão substitui (depois de "Mudar a flor"). */
 type Previous = { id: string; deleteToken: string };
+/** O último envio que não teve resposta boa, para repetir o mesmo pedido se nada mudou. */
+type Attempt = { draft: Draft; gift: Gift; key: string; sealed: Sealed; deleteToken: string };
 
 const KEPT_PREVIOUS =
   "Não deu para apagar a versão anterior: o link dela continua funcionando. Para apagá-la, abra esse link neste navegador.";
@@ -29,7 +31,8 @@ const KEPT_PREVIOUS =
 const removePrevious = async (previous: Previous): Promise<string | undefined> => {
   try {
     const result = await deleteGift(previous.id, previous.deleteToken);
-    if (!result.ok) return KEPT_PREVIOUS;
+    // se ela já não existe (apagada em outra aba ou vencida), não há o que avisar
+    if (!result.ok && !result.gone) return KEPT_PREVIOUS;
     forgetSentGift(previous.id);
     return undefined;
   } catch {
@@ -47,6 +50,7 @@ export const Creator = () => {
   const [replacePrevious, setReplacePrevious] = useState(true);
   // depois de voltar do painel, o formulário leva o foco à flor marcada
   const [returned, setReturned] = useState(false);
+  const attempt = useRef<Attempt | null>(null);
 
   const flower = choiceOf(draft);
   const change = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
@@ -55,12 +59,18 @@ export const Creator = () => {
     setSending(true);
     setError(null);
     try {
-      const gift = giftFromDraft(draft);
-      const { key, ...sealed } = await sealGift(gift);
-      // só quem tem este token consegue apagar a flor depois; o servidor guarda só o hash dele
-      const deleteToken = newDeleteToken();
+      // A resposta pode ter se perdido com a flor já guardada: sem mudança no rascunho, vai o mesmo
+      // pedido de novo, e o servidor devolve essa flor em vez de criar outra.
+      if (attempt.current?.draft !== draft) {
+        const gift = giftFromDraft(draft);
+        const { key, ...sealed } = await sealGift(gift);
+        // só quem tem este token consegue apagar a flor depois; o servidor guarda só o hash dele
+        attempt.current = { draft, gift, key, sealed, deleteToken: newDeleteToken() };
+      }
+      const { gift, key, sealed, deleteToken } = attempt.current;
       const result = await createGift({ ...sealed, deleteToken });
       if (result.ok) {
+        attempt.current = null;
         rememberSentGift(result.id, deleteToken);
         // a versão anterior só sai depois que a nova está guardada: nunca ficam as duas sem link
         const notice = previous && replacePrevious ? await removePrevious(previous) : undefined;
