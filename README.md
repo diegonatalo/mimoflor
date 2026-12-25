@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="docs/assets/shot-01.svg" alt="Tela de criação com uma rosa colombiana vermelha e o bilhete surpresa ligado" width="380" />
+<img src="docs/assets/shot-01.svg" alt="Tela de criação com uma rosa colombiana vermelha e o bilhete surpresa preenchido" width="380" />
 <br />
 <sub><b>Criar</b>: flor, para quem e bilhete surpresa.</sub>
 
@@ -65,7 +65,7 @@ Escolha uma flor, escreva para quem é e envie um link curto. Quem abre vê a fl
 
 ## Rodando localmente
 
-Requer [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) e um Postgres (no computador, uma branch `dev` do Neon com um banco terminado em `_dev`).
+Requer [Node.js](https://nodejs.org) 24 ou mais novo, [pnpm](https://pnpm.io) e um Postgres (no computador, uma branch `dev` do Neon com um banco terminado em `_dev`).
 
 ```bash
 git clone https://github.com/diegonatalo/mimoflor.git
@@ -157,7 +157,7 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 ## Como o link fica curto e sem spoiler
 
 1. O navegador de quem envia monta o presente (flor, nome e bilhete) e cifra com uma chave AES-GCM nova, gerada ali mesmo.
-2. Só o texto cifrado e o IV vão para o servidor, que guarda os dois no Postgres com um código aleatório de 10 letras, válido por 90 dias.
+2. Só o texto cifrado e o IV vão para o servidor, que guarda os dois no Postgres com um código de 10 letras, válido por 90 dias. O código sai de um hash do token de exclusão (item 5): se a resposta se perder e o navegador repetir o pedido, volta a mesma flor, e não uma segunda.
 3. O link é `/app/f/<código>#<chave>`. O que vem depois do `#` nunca sai do navegador: não chega ao servidor, ao banco nem aos logs.
 4. Quem recebe abre o link, o navegador busca o texto cifrado pelo código e decifra com a chave do `#`.
 5. Para quem enviou poder apagar a flor sem conta, o navegador sorteia também um token de exclusão. O servidor guarda só o SHA-256 dele; o token fica no `localStorage` de quem enviou (`mimoflor:sent-gifts:v1`), e a ação `deleteGift(id, token)` apaga a flor se o hash bater. Em "Mudar a flor" depois de enviar, a versão anterior é apagada assim (com o token dela) logo depois que a nova é guardada, a menos que quem envia desmarque a opção.
