@@ -69,6 +69,9 @@ describe("ReceivedGift", () => {
 
     expect(await screen.findByRole("heading", { name: "chegou uma flor pra você" })).toBeInTheDocument();
     expect(screen.getByText("Ana,")).toBeInTheDocument();
+    // quem recebe encontra a política e os termos (com o contato) já no convite
+    expect(screen.getByRole("link", { name: "Privacidade" })).toHaveAttribute("href", "/privacidade");
+    expect(screen.getByRole("link", { name: "Termos de uso" })).toHaveAttribute("href", "/termos");
     await user.click(screen.getByRole("button", { name: "Abrir a flor" }));
 
     expect(screen.getByRole("heading", { name: "Para Ana" })).toHaveFocus();

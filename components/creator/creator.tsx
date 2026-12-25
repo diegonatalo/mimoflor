@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Flower } from "@/components/flower";
+import { LegalLinks } from "@/components/legal-links";
 import { INITIAL_DRAFT, choiceOf, giftFromDraft, type Draft } from "@/lib/creator";
 import { forgetSentGift, rememberSentGift } from "@/hooks/use-sent-gifts";
 import { createGift, deleteGift } from "@/lib/data/actions";
@@ -114,7 +115,7 @@ export const Creator = () => {
             }}
           />
         ) : (
-          <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-5 pb-8 lg:flex-row lg:justify-center lg:gap-12 lg:pb-12">
+          <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-5 pb-2 lg:flex-row lg:justify-center lg:gap-12 lg:pb-12">
             <section aria-label="Prévia da flor" className="relative flex flex-col items-center gap-2.5 lg:flex-1">
               <div className="halo w-[300px] max-w-[100vw] lg:w-[620px]" aria-hidden="true" />
               <Flower
@@ -139,6 +140,7 @@ export const Creator = () => {
           </div>
         )}
       </main>
+      <LegalLinks />
     </div>
   );
 };

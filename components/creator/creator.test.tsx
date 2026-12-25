@@ -202,6 +202,12 @@ describe("Creator", () => {
     expect(third.ciphertext).not.toBe(first.ciphertext);
   });
 
+  it("mostra Privacidade e Termos na tela de criação", () => {
+    render(<Creator />);
+    expect(screen.getByRole("link", { name: "Privacidade" })).toHaveAttribute("href", "/privacidade");
+    expect(screen.getByRole("link", { name: "Termos de uso" })).toHaveAttribute("href", "/termos");
+  });
+
   it("criar outra flor não apaga a anterior", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     const user = userEvent.setup();
