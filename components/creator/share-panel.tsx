@@ -26,29 +26,63 @@ type SharePanelProps = {
   onRestart: () => void;
 };
 
+/** Por quanto tempo o botão fica em "Copiado". */
+const COPIED_MS = 4000;
+
+const COPY_FAILED = "Não deu para copiar. O link está selecionado: copie por ele.";
+const SHARE_FAILED = "Não deu para compartilhar. O link está selecionado: copie e cole na conversa.";
+
 /** A flor pronta: prévia, o link e os jeitos de enviar. */
 export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRestart }: SharePanelProps) => {
   const [copied, setCopied] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
   const canShare = useCanShare();
   const heading = useRef<HTMLHeadingElement>(null);
+  const linkField = useRef<HTMLInputElement>(null);
   const linkId = useId();
 
   // quem usa teclado ou leitor de tela chega direto no próximo passo (e no aviso, depois de apagar)
   useEffect(() => heading.current?.focus(), [deleted]);
 
+  // "Copiado" volta a "Copiar", para uma nova cópia também ter resposta
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  /** Mostra o que falhou e deixa o link selecionado para a pessoa copiar. */
+  const fail = (message: string) => {
+    setCopied(false);
+    setFailure(message);
+    linkField.current?.focus();
+    linkField.current?.select();
+  };
+
   const copy = async () => {
+    setFailure(null);
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
     } catch {
-      // sem permissão para a área de transferência: o campo do link continua selecionável
+      // sem permissão para a área de transferência, ou navegador sem ela
+      fail(COPY_FAILED);
     }
   };
 
   // a folha de compartilhar entrega o link direto ao app escolhido (WhatsApp incluído),
   // sem passar a chave por um endereço da web como o wa.me
-  const share = () => navigator.share({ title: "Uma flor pra você", text: SHARE_TEXT, url: link }).catch(() => {});
+  const share = async () => {
+    setFailure(null);
+    try {
+      await navigator.share({ title: "Uma flor pra você", text: SHARE_TEXT, url: link });
+    } catch (error) {
+      // fechar a folha sem escolher ninguém não é erro
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      fail(SHARE_FAILED);
+    }
+  };
 
   if (deleted) {
     return (
@@ -98,6 +132,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
             Link da flor
           </label>
           <input
+            ref={linkField}
             id={linkId}
             readOnly
             value={link}
@@ -112,8 +147,8 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
             {copied ? <CheckIcon /> : <CopyIcon />} {copied ? "Copiado" : "Copiar"}
           </button>
         </div>
-        <p aria-live="polite" className="sr-only">
-          {copied ? "Link copiado" : ""}
+        <p aria-live="polite" className={failure ? "mt-2 text-sm text-accent" : "sr-only"}>
+          {failure ?? (copied ? "Link copiado" : "")}
         </p>
 
         <div className="mt-3 grid gap-2.5">

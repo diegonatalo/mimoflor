@@ -9,7 +9,7 @@ import { resetCleanupClock } from "@/lib/data/cleanup";
 import * as schema from "@/lib/db/schema";
 import { newDeleteToken } from "@/lib/delete-token";
 import { assertDevDatabase } from "@/lib/dev-database";
-import { newGiftId } from "@/lib/gift-id";
+import { giftIdFor } from "@/lib/gift-id";
 import { type RateLimitScope, rateLimitKey } from "@/lib/rate-limit";
 import { STORE_LIMITS } from "@/lib/sealed";
 
@@ -260,18 +260,43 @@ describe.skipIf(!url)("ações das flores (limite ligado)", () => {
     expect(await rows(`SELECT id FROM gifts WHERE id = 'vencida-3'`)).toEqual([]);
   });
 
+  it("o mesmo pedido repetido devolve o mesmo código, deixa uma linha e não gasta o limite de novo", async () => {
+    const input = sealed();
+    const created = await createGift(input);
+    if (!created.ok) throw new Error(created.error);
+    // mesmo com o limite da hora cheio: a flor já está guardada
+    await setHits(keyOf("create"), STORE_LIMITS.perHour);
+
+    expect(await createGift(input)).toEqual(created);
+    expect(await rows(`SELECT count(*)::int AS n FROM gifts WHERE id = '${created.id}'`)).toEqual([{ n: 1 }]);
+    expect(await rows(`SELECT hits FROM rate_limits WHERE key = '${keyOf("create")}'`)).toEqual([{ hits: STORE_LIMITS.perHour }]);
+  });
+
+  it("o mesmo token com outro texto não devolve nem troca a flor guardada", async () => {
+    const input = sealed();
+    const created = await createGift(input);
+    if (!created.ok) throw new Error(created.error);
+
+    expect(await createGift({ ...input, ciphertext: "c".repeat(40) })).toMatchObject({ ok: false });
+    expect(await rows(`SELECT ciphertext FROM gifts WHERE id = '${created.id}'`)).toEqual([{ ciphertext: input.ciphertext }]);
+  });
+
   it("apaga a flor só com o token certo", async () => {
     const input = sealed();
     const created = await createGift(input);
     if (!created.ok) throw new Error(created.error);
 
-    expect(await deleteGift(created.id, newDeleteToken())).toEqual({ ok: false, error: "Esta flor já foi apagada ou venceu." });
+    expect(await deleteGift(created.id, newDeleteToken())).toEqual({
+      ok: false,
+      gone: true,
+      error: "Esta flor já foi apagada ou venceu.",
+    });
     expect(await deleteGift(created.id, input.deleteToken)).toEqual({ ok: true });
     expect(await rows(`SELECT id FROM gifts WHERE id = '${created.id}'`)).toEqual([]);
   });
 
   it(`aceita ${STORE_LIMITS.deletesPerHour} pedidos para apagar por hora, numa conta à parte das criações`, async () => {
-    const id = newGiftId();
+    const id = await giftIdFor(newDeleteToken());
     for (let i = 0; i < STORE_LIMITS.deletesPerHour; i++) {
       expect(await deleteGift(id, newDeleteToken())).toMatchObject({ ok: false, error: "Esta flor já foi apagada ou venceu." });
     }

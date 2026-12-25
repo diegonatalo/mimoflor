@@ -167,6 +167,47 @@ describe("Creator", () => {
     expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}")).sort()).toEqual(["abcDEF1234", "ghiJKL5678"]);
   });
 
+  it("se a versão anterior já não existe, não avisa e o navegador a esquece", async () => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+    remove.mockResolvedValue({ ok: false, gone: true, error: "Esta flor já foi apagada ou venceu." });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    expect(await screen.findByRole("heading", { name: "Agora, a melhor parte." })).toBeInTheDocument();
+    expect(screen.queryByText(/o link dela continua funcionando/)).not.toBeInTheDocument();
+    expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}"))).toEqual(["ghiJKL5678"]);
+  });
+
+  it("se a resposta se perde, tentar de novo repete o mesmo pedido; mudar a flor faz um novo", async () => {
+    send
+      .mockRejectedValueOnce(new Error("rede"))
+      .mockRejectedValueOnce(new Error("rede"))
+      .mockResolvedValueOnce({ ok: true, id: "abcDEF1234" });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para enviar agora");
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(send.mock.calls[1][0]).toEqual(send.mock.calls[0][0]);
+
+    await fill(user, "Para", "Ana");
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    expect(await screen.findByText("Para Ana")).toBeInTheDocument();
+    const [first, , third] = send.mock.calls.map(([input]) => input as { iv: string; ciphertext: string; deleteToken: string });
+    expect(third.deleteToken).not.toBe(first.deleteToken);
+    expect(third.ciphertext).not.toBe(first.ciphertext);
+  });
+
+  it("mostra Privacidade e Termos na tela de criação", () => {
+    render(<Creator />);
+    expect(screen.getByRole("link", { name: "Privacidade" })).toHaveAttribute("href", "/privacidade");
+    expect(screen.getByRole("link", { name: "Termos de uso" })).toHaveAttribute("href", "/termos");
+  });
+
   it("criar outra flor não apaga a anterior", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     const user = userEvent.setup();

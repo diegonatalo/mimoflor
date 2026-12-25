@@ -92,6 +92,45 @@ test.describe("320×640 sem rolagem horizontal", () => {
   });
 });
 
+// Celulares estreitos: o nome de cada flor cabe no cartão dela.
+for (const width of [320, 360, 390, 412, 430]) {
+  test(`a ${width} px o nome de cada flor fica dentro do cartão`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/app");
+    const cards = page.getByRole("group", { name: "Escolha uma flor" }).locator("label");
+    await expect(cards).toHaveCount(5);
+    await page.evaluate(() => document.fonts.ready);
+    const overflowing = await cards.evaluateAll((labels) =>
+      labels
+        .filter((label) => {
+          const text = document.createRange();
+          text.selectNodeContents(label.lastChild!);
+          const [name, card] = [text.getBoundingClientRect(), label.getBoundingClientRect()];
+          return name.left < card.left + label.clientLeft || name.right > card.right - label.clientLeft;
+        })
+        .map((label) => label.textContent),
+    );
+    expect(overflowing).toEqual([]);
+  });
+}
+
+test("no celular, a criação e a flor recebida levam a Privacidade e Termos", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/app");
+  await expect(page.getByRole("link", { name: "Privacidade" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Termos de uso" })).toBeVisible();
+
+  const link = await createFlower(page, { to: "Ana" });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(title(other, "chegou uma flor pra você")).toBeVisible();
+  await expect(other.getByRole("link", { name: "Termos de uso" })).toBeVisible();
+  await other.getByRole("link", { name: "Privacidade" }).click();
+  await expect(title(other, "Privacidade")).toBeVisible();
+  await context.close();
+});
+
 test.describe("foco", () => {
   test("Mudar a flor e Criar outra flor levam o foco à flor marcada", async ({ page }) => {
     await createFlower(page, { flower: "Lírio" });
@@ -111,5 +150,18 @@ test.describe("foco", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert").filter({ hasText: "Não deu para enviar agora" })).toBeVisible();
     await expect(button).toBeFocused();
+  });
+
+  test("com a rede falhando ao apagar, o foco fica no botão e Esc fecha a confirmação", async ({ page }) => {
+    await createFlower(page);
+    await page.route("**/app", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await page.getByRole("button", { name: "Apagar esta flor" }).click();
+    const button = page.getByRole("button", { name: "Sim, apagar" });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: "Não deu para apagar agora" })).toBeVisible();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("group", { name: "Apagar esta flor de vez?" })).toHaveCount(0);
   });
 });

@@ -37,7 +37,7 @@ const shoot = async (page: Page, name: string) => {
 
 test("prints da landing", async ({ page }) => {
   await fillFlower(page, EXAMPLE);
-  await page.waitForTimeout(3_500);
+  await page.waitForTimeout(6_000);
   await shoot(page, "criar");
 
   const link = await createFlower(page, EXAMPLE);

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeleteGift } from "@/components/delete-gift";
@@ -60,14 +60,51 @@ describe("DeleteGift", () => {
   });
 
   it("mostra o erro do servidor e deixa tentar de novo", async () => {
-    remove.mockResolvedValue({ ok: false, error: "Esta flor já foi apagada ou venceu." });
+    remove.mockResolvedValue({ ok: false, error: "Muitos pedidos em pouco tempo." });
     const { user, onDeleted } = setup();
 
     await user.click(screen.getByRole("button", { name: "Apagar esta flor" }));
     await user.click(screen.getByRole("button", { name: "Sim, apagar" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Esta flor já foi apagada ou venceu.");
-    expect(screen.getByRole("button", { name: "Sim, apagar" })).toBeEnabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Muitos pedidos em pouco tempo.");
+    // o foco continua no botão, e Esc ainda fecha a confirmação
+    const button = screen.getByRole("button", { name: "Sim, apagar" });
+    expect(button).toHaveAttribute("aria-disabled", "false");
+    expect(button).toHaveFocus();
     expect(onDeleted).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
+  it("enquanto apaga, o botão mantém o foco e ignora outro Enter, Esc e Cancelar", async () => {
+    let finish: (value: { ok: true }) => void = () => {};
+    remove.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    const { user, onDeleted } = setup();
+
+    await user.click(screen.getByRole("button", { name: "Apagar esta flor" }));
+    screen.getByRole("button", { name: "Sim, apagar" }).focus();
+    await user.keyboard("{Enter}");
+    const busy = screen.getByRole("button", { name: "Apagando…" });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).toHaveFocus();
+
+    await user.keyboard("{Enter}{Escape}");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByRole("group")).toBeInTheDocument();
+    expect(remove).toHaveBeenCalledTimes(1);
+    finish({ ok: true });
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
+  });
+
+  it("se a flor já não existe, conta como apagada e o navegador a esquece", async () => {
+    remove.mockResolvedValue({ ok: false, gone: true, error: "Esta flor já foi apagada ou venceu." });
+    const { user, token, onDeleted } = setup();
+    rememberSentGift(ID, token);
+
+    await user.click(screen.getByRole("button", { name: "Apagar esta flor" }));
+    await user.click(screen.getByRole("button", { name: "Sim, apagar" }));
+
+    expect(onDeleted).toHaveBeenCalledOnce();
+    expect(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}")).toEqual({});
   });
 });

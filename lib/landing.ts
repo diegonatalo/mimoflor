@@ -62,7 +62,7 @@ export const FEATURES = [
 ];
 
 export const SCREENSHOTS = [
-  { src: "/landing/criar.webp", caption: "Você escolhe a flor", alt: "Tela de criação com uma rosa colombiana vermelha e o bilhete surpresa ligado" },
+  { src: "/landing/criar.webp", caption: "Você escolhe a flor", alt: "Tela de criação com uma rosa colombiana vermelha e o bilhete surpresa preenchido" },
   { src: "/landing/recebido.webp", caption: "A pessoa recebe o convite", alt: "Convite com o texto “Ana, chegou uma flor pra você” e o botão para abrir" },
   { src: "/landing/aberto.webp", caption: "E a flor nasce para ela", alt: "A flor aberta para Ana, com o bilhete surpresa logo abaixo" },
 ];

@@ -24,7 +24,10 @@ export const DeleteGift = ({ id, token, onDeleted, className }: DeleteGiftProps)
   const questionId = useId();
   const opener = useRef<HTMLButtonElement>(null);
 
+  // Durante o pedido os botões ficam `aria-disabled` (não `disabled`): o foco continua neles, e
+  // depois de um erro a pessoa tenta de novo ou sai com Esc. O clique repetido é ignorado.
   const cancel = () => {
+    if (deleting) return;
     setConfirming(false);
     setError(null);
     // a pessoa volta para o botão que abriu a confirmação
@@ -32,11 +35,13 @@ export const DeleteGift = ({ id, token, onDeleted, className }: DeleteGiftProps)
   };
 
   const confirm = async () => {
+    if (deleting) return;
     setDeleting(true);
     setError(null);
     try {
       const result = await deleteGift(id, token);
-      if (result.ok) {
+      // já não existia (apagada em outra aba ou vencida): dá no mesmo para quem pediu
+      if (result.ok || result.gone) {
         forgetSentGift(id);
         onDeleted();
         return;
@@ -49,7 +54,7 @@ export const DeleteGift = ({ id, token, onDeleted, className }: DeleteGiftProps)
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && !deleting) cancel();
+    if (event.key === "Escape") cancel();
   };
 
   if (!confirming) {
@@ -74,14 +79,14 @@ export const DeleteGift = ({ id, token, onDeleted, className }: DeleteGiftProps)
         Quem abrir o link vai ver que ela não está mais aqui. Não dá para desfazer.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <button type="button" onClick={cancel} disabled={deleting} autoFocus className={cn(GHOST_BUTTON, "min-h-11 px-4 text-[15px]")}>
+        <button type="button" onClick={cancel} aria-disabled={deleting} autoFocus className={cn(GHOST_BUTTON, "min-h-11 px-4 text-[15px]")}>
           Cancelar
         </button>
         <button
           type="button"
           onClick={confirm}
-          disabled={deleting}
-          className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-ink px-4 text-[15px] font-semibold text-bg disabled:cursor-wait disabled:opacity-70"
+          aria-disabled={deleting}
+          className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-ink px-4 text-[15px] font-semibold text-bg aria-disabled:cursor-wait aria-disabled:opacity-70"
         >
           {deleting ? "Apagando…" : "Sim, apagar"}
         </button>

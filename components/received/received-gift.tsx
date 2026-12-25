@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/app-header";
 import { Mark } from "@/components/brand";
 import { DeleteGift } from "@/components/delete-gift";
 import { Flower } from "@/components/flower";
+import { LegalLinks } from "@/components/legal-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ReplayIcon } from "@/components/icons";
 import { EYEBROW, PRIMARY_BUTTON, QUIET_BUTTON } from "@/components/ui";
@@ -70,6 +71,7 @@ const Shell = ({ children, brand = false }: { children: ReactNode; brand?: boole
     <main id="conteudo" className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-6 text-center">
       {children}
     </main>
+    <LegalLinks />
   </div>
 );
 
