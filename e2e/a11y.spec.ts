@@ -93,7 +93,7 @@ test.describe("320×640 sem rolagem horizontal", () => {
 });
 
 // Celulares estreitos: o nome de cada flor cabe no cartão dela.
-for (const width of [320, 360, 380, 390]) {
+for (const width of [320, 360, 390, 412, 430]) {
   test(`a ${width} px o nome de cada flor fica dentro do cartão`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto("/app");
