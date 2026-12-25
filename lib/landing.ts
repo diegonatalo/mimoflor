@@ -84,7 +84,7 @@ export const FAQ = [
   },
   {
     q: "O link vale para sempre?",
-    a: `Ele funciona por ${STORE_LIMITS.days} dias. Depois disso, a flor cifrada é apagada do banco.`,
+    a: `Ele funciona por ${STORE_LIMITS.days} dias. Depois disso, ele não abre mais, e a flor cifrada sai do banco na próxima vez que alguém enviar, abrir ou apagar uma flor.`,
   },
 ];
 

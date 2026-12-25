@@ -28,7 +28,7 @@ const sections: LegalSection[] = [
           mensagens, então envie só para quem você quer.
         </p>
         <p>
-          Cada link funciona por {STORE_LIMITS.days} dias. Depois disso, a flor é apagada e não dá para recuperar. Detalhes
+          Cada link funciona por {STORE_LIMITS.days} dias. Depois disso, ele não abre mais e não dá para recuperar a flor, que sai do banco na próxima vez que alguém enviar, abrir ou apagar uma. Detalhes
           em{" "}
           <Link href="/privacidade" className="font-semibold text-accent underline underline-offset-4">
             Privacidade
