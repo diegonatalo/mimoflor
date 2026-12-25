@@ -5,11 +5,13 @@
 3. O link é `/app/f/<código>#<chave>`. O que vem depois do `#` nunca sai do navegador: não chega ao servidor, ao banco nem aos logs.
 4. Quem recebe abre o link, o navegador busca o texto cifrado pelo código e decifra com a chave do `#`.
 5. Para quem enviou poder apagar a flor sem conta, o navegador sorteia também um token de exclusão. O servidor guarda só o SHA-256 dele; o token fica no `localStorage` de quem enviou (`mimoflor:sent-gifts:v1`), e a ação `deleteGift(id, token)` apaga a flor se o hash bater. Em "Mudar a flor" depois de enviar, a versão anterior é apagada assim (com o token dela) logo depois que a nova é guardada, a menos que quem envia desmarque a opção.
+6. O que se digita não é guardado no aparelho, e a chave só existe no link. Por isso o navegador pergunta antes de recarregar ou fechar a aba enquanto houver texto digitado, ou um link que ainda não foi copiado nem compartilhado.
 
 | Peça | Onde fica |
 |---|---|
 | Nome e bilhete | Só dentro do texto cifrado |
 | Texto cifrado e IV | Banco (Neon, São Paulo), por 90 dias |
+| Datas de criação e de vencimento | Banco, junto do texto cifrado |
 | Chave | Só no link, depois do `#` |
 | Token de exclusão | No navegador de quem enviou; no banco, só o SHA-256 |
 | IP de quem cria | Nunca: só um HMAC, para os limites abaixo |

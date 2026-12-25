@@ -22,6 +22,9 @@ const fill = async (user: ReturnType<typeof userEvent.setup>, name: string, text
   await user.paste(text);
 };
 
+/** O navegador perguntaria antes de recarregar ou fechar a aba? */
+const asksBeforeLeaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
 describe("Creator", () => {
   beforeEach(() => {
     send.mockReset();
@@ -34,6 +37,41 @@ describe("Creator", () => {
     render(<Creator />);
     await user.type(screen.getByRole("textbox", { name: "Bilhete surpresa" }), "Oi");
     expect(screen.getByText(/2\/280/)).toBeInTheDocument();
+  });
+
+  it.each(["Para", "Bilhete surpresa"])("com texto em %s, pergunta antes de sair, e não guarda nada no aparelho", async (name) => {
+    const user = userEvent.setup();
+    render(<Creator />);
+    expect(asksBeforeLeaving()).toBe(false);
+    await fill(user, name, "Ana");
+    expect(asksBeforeLeaving()).toBe(true);
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+
+    await user.clear(screen.getByRole("textbox", { name }));
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it("com a flor enviada, pergunta antes de sair até copiar o link; apagada a flor, não há o que perder", async () => {
+    send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
+    remove.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await fill(user, "Para", "Ana");
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    const copy = await screen.findByRole("button", { name: "Copiar" });
+    expect(asksBeforeLeaving()).toBe(true);
+    await user.click(copy);
+    expect(asksBeforeLeaving()).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Criar outra flor" }));
+    expect(asksBeforeLeaving()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Apagar esta flor" }));
+    expect(asksBeforeLeaving()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Sim, apagar" }));
+    await screen.findByRole("heading", { name: "A flor foi apagada" });
+    expect(asksBeforeLeaving()).toBe(false);
   });
 
   it("tipo e cor só aparecem para a rosa", async () => {

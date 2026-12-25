@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { createFlower, title } from "./fixtures";
+import { expect, test, type Page } from "@playwright/test";
+import { createFlower, fillFlower, title } from "./fixtures";
 
 const NOTE = "Lembrei de você hoje cedo e quis te mandar alguma coisa bonita.";
 
@@ -180,4 +180,41 @@ test("só o navegador de quem enviou vê como apagar a flor pelo link", async ({
   await expect(title(page, "A flor foi apagada")).toBeVisible();
   await page.reload();
   await expect(title(page, "Esta flor não está mais aqui")).toBeVisible();
+});
+
+/** Recarrega, cancela se o navegador perguntar antes, e diz se ele perguntou. */
+const asksOnReload = async (page: Page) => {
+  let asked = false;
+  page.once("dialog", async (dialog) => {
+    asked = dialog.type() === "beforeunload";
+    await dialog.dismiss();
+  });
+  // cancelada, a recarga não acontece: o Playwright espera a página nova até o limite ou acusa o cancelamento
+  await page.reload({ timeout: 3_000 }).catch(() => {});
+  page.removeAllListeners("dialog");
+  return asked;
+};
+
+test("com texto digitado, recarregar pede confirmação e, se a pessoa fica, o texto continua lá", async ({ page }) => {
+  await fillFlower(page, { flower: "Lírio", to: "Ana", note: NOTE });
+  expect(await asksOnReload(page)).toBe(true);
+  await expect(page.getByRole("textbox", { name: "Bilhete surpresa" })).toHaveValue(NOTE);
+
+  await page.getByRole("textbox", { name: "Para" }).fill("");
+  await page.getByRole("textbox", { name: "Bilhete surpresa" }).fill("");
+  expect(await asksOnReload(page)).toBe(false);
+});
+
+test("recarregar antes de copiar o link pede confirmação; depois de copiar, não", async ({ page }) => {
+  // sem tocar na área de transferência de quem roda o teste
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true }),
+  );
+  const link = await createFlower(page);
+  expect(await asksOnReload(page)).toBe(true);
+  await expect(page.getByRole("textbox", { name: "Link da flor" })).toHaveValue(link);
+
+  await page.getByRole("button", { name: "Copiar" }).click();
+  await expect(page.getByRole("button", { name: "Copiado" })).toBeVisible();
+  expect(await asksOnReload(page)).toBe(false);
 });

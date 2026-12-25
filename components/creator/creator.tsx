@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/app-header";
 import { Flower } from "@/components/flower";
 import { LegalLinks } from "@/components/legal-links";
 import { INITIAL_DRAFT, choiceOf, giftFromDraft, type Draft } from "@/lib/creator";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { forgetSentGift, rememberSentGift } from "@/hooks/use-sent-gifts";
 import { createGift, deleteGift } from "@/lib/data/actions";
 import { newDeleteToken } from "@/lib/delete-token";
@@ -54,6 +55,9 @@ export const Creator = () => {
   const attempt = useRef<Attempt | null>(null);
 
   const flower = choiceOf(draft);
+  // o texto não fica guardado no aparelho (é promessa da política): recarregar o perderia. Com a
+  // flor enviada, quem cuida do aviso é o SharePanel, enquanto o link não sai daqui.
+  useLeaveWarning(!sent && Boolean(draft.to.trim() || draft.note.trim()));
   const change = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
 
   const send = async () => {
