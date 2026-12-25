@@ -68,7 +68,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
 
       <fieldset>
         <legend className="sr-only">Escolha uma flor</legend>
-        <div className="grid grid-cols-5 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5 min-[380px]:grid-cols-5">
           {PICKER.map((item) => (
             <label
               key={item.id}
