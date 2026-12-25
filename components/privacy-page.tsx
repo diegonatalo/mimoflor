@@ -23,9 +23,11 @@ const sections: LegalSection[] = [
       <ul className="list-disc space-y-3 pl-5">
         <li>
           <strong>A flor cifrada.</strong> Quando você envia uma flor, o seu aparelho cifra a flor, o nome e o
-          bilhete antes de mandar qualquer coisa. Guardamos só esse texto cifrado, que não conseguimos ler, para entregá-lo
-          a quem abrir o link (execução do serviço que você pediu). Junto com ele fica um código embaralhado (SHA-256) do
-          token de exclusão, que serve só para conferir o pedido de quem quiser apagar a flor. Tudo é apagado depois de{" "}
+          bilhete antes de mandar qualquer coisa. Guardamos esse texto cifrado (e o número aleatório usado na
+          cifragem), que não conseguimos ler, para entregá-lo a quem abrir o link (execução do serviço que você pediu).
+          Junto com ele ficam só o código do link, a data em que a flor foi criada, a data em que ela vence, para apagá-la
+          no prazo, e um código embaralhado (SHA-256) do token de exclusão, que serve só para conferir o pedido de quem
+          quiser apagar a flor. Tudo é apagado depois de{" "}
           {STORE_LIMITS.days} dias, ou antes, se você apagar a flor: a limpeza automática roda sempre que alguém abre, envia
           ou apaga uma flor. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
           versão anterior é apagada do mesmo jeito assim que a nova estiver guardada, a menos que você desmarque essa opção.
@@ -90,8 +92,8 @@ const sections: LegalSection[] = [
             página (sem a chave, que fica depois do <code>#</code>).
           </li>
           <li>
-            <strong>Neon</strong> (Neon Inc., Estados Unidos): banco de dados Postgres, na região de São Paulo (AWS sa-east-1), onde ficam a flor cifrada, o código do token de
-            exclusão e a contagem por rede.
+            <strong>Neon</strong> (Neon Inc., Estados Unidos): banco de dados Postgres, na região de São Paulo (AWS sa-east-1), onde ficam a flor cifrada, o código e as datas dela, o
+            código do token de exclusão e a contagem por rede.
           </li>
           <li>
             <strong>O app que você escolher para enviar o link</strong>, como o WhatsApp (Meta): recebe o link completo, com a
@@ -139,7 +141,7 @@ export const PrivacyPage = () => (
     <LegalPage
       title="Privacidade"
       summary={`Resumo: o ${SITE_NAME} não tem conta nem cookies. A flor é cifrada no seu aparelho, guardada por ${STORE_LIMITS.days} dias, e só quem tem o link consegue ler.`}
-      updatedAt="2026-12-10"
+      updatedAt="2026-12-25"
       sections={sections}
     />
   </LegalLayout>
