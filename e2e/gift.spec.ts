@@ -218,3 +218,29 @@ test("recarregar antes de copiar o link pede confirmação; depois de copiar, n�
   await expect(page.getByRole("button", { name: "Copiado" })).toBeVisible();
   expect(await asksOnReload(page)).toBe(false);
 });
+
+test("o que a pessoa escolhe antes de a página carregar não se perde", async ({ page }) => {
+  // Internet lenta: o HTML chega antes do JavaScript.
+  let release = () => {};
+  const loaded = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await loaded;
+    await route.continue();
+  });
+
+  await page.goto("/app", { waitUntil: "commit" });
+  const lily = page.getByRole("radio", { name: "Lírio" });
+  const to = page.getByRole("textbox", { name: "Para" });
+  await lily.check();
+  await to.fill("Ana");
+  release();
+  await page.waitForLoadState("networkidle");
+  const note = page.getByRole("textbox", { name: "Bilhete surpresa" });
+  await note.fill(NOTE);
+  // o contador só anda com a página carregada
+  await expect(page.getByText(`${NOTE.length}/`)).toBeVisible();
+  await expect(lily).toBeChecked();
+  await expect(to).toHaveValue("Ana");
+});
