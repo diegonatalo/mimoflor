@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, type FormEvent } from "react";
 import { Flower } from "@/components/flower";
 import { ArrowIcon } from "@/components/icons";
 import { INPUT, PRIMARY_BUTTON } from "@/components/ui";
@@ -49,6 +49,22 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
   // ids por instância: com cacheComponents a tela escondida continua no DOM
   const id = useId();
   const ids = { flower: `${id}-flor`, kind: `${id}-tipo`, color: `${id}-cor`, to: `${id}-para`, note: `${id}-bilhete`, hint: `${id}-bilhete-dica`, replace: `${id}-substituir`, replaceHint: `${id}-substituir-dica` };
+  // Quem escolhe ou escreve antes de a página terminar de carregar mexe em campos que o React ainda
+  // não acompanha, e a escolha sumiria na primeira mudança. Ao carregar, ela passa para o rascunho.
+  const adopt = useEffectEvent((form: HTMLFormElement) => {
+    const data = new FormData(form);
+    const text = (id: string) => form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(id)}`)?.value ?? "";
+    onChange({
+      picker: PICKER.find((item) => item.id === data.get(ids.flower))?.id ?? draft.picker,
+      roseKind: ROSE_KINDS.find((kind) => kind.id === data.get(ids.kind))?.id ?? draft.roseKind,
+      color: ROSE_COLORS.find((color) => color.id === data.get(ids.color))?.id ?? draft.color,
+      to: text(ids.to),
+      note: text(ids.note),
+    });
+  });
+  useLayoutEffect(() => {
+    if (formRef.current) adopt(formRef.current);
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!sending) onSubmit();
