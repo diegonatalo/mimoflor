@@ -35,21 +35,25 @@ const shoot = async (page: Page, name: string) => {
   writeFileSync(`public/landing/${name}.webp`, Buffer.from(webp.split(",")[1], "base64"));
 };
 
-test("prints da landing", async ({ page }) => {
+test("prints da landing", async ({ page, browser }) => {
   await fillFlower(page, EXAMPLE);
   await page.waitForTimeout(6_000);
   await shoot(page, "criar");
 
   const link = await createFlower(page, EXAMPLE);
-  await page.goto(link);
-  await page.getByRole("button", { name: "Abrir a flor" }).waitFor();
-  await shoot(page, "recebido");
+  // outro navegador: quem enviou vê na página a opção de apagar, e quem recebe não
+  const context = await browser.newContext({ viewport: page.viewportSize(), deviceScaleFactor: 2, colorScheme: "light", locale: "pt-BR" });
+  const receiver = await context.newPage();
+  await receiver.goto(link);
+  await receiver.getByRole("button", { name: "Abrir a flor" }).waitFor();
+  await shoot(receiver, "recebido");
 
-  await page.getByRole("button", { name: "Abrir a flor" }).click();
-  await page.getByText(NOTE).waitFor({ timeout: 8_000 });
+  await receiver.getByRole("button", { name: "Abrir a flor" }).click();
+  await receiver.getByText(NOTE).waitFor({ timeout: 8_000 });
   // o bilhete entra com um fade de 0,9 s
-  await page.waitForTimeout(2_500);
-  await shoot(page, "aberto");
+  await receiver.waitForTimeout(2_500);
+  await shoot(receiver, "aberto");
+  await context.close();
 });
 
 test.describe("README", () => {

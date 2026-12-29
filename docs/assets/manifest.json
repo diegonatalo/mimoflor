@@ -5,5 +5,23 @@
     "shot-01.svg",
     "shot-02.svg",
     "shot-03.svg"
-  ]
+  ],
+  "images": {
+    "banner.svg": {
+      "source": "3c4191410eb25211493d7b7d7703353e5ffc05bd9fb2b73b83274866baab0636",
+      "file": "7a03c4b02ba23e63ee3d5997afc3fe8b6e081e6d85a9069959f25da79c75c096"
+    },
+    "shot-01.svg": {
+      "source": "febfa6405fb8a8055838b90b5fc551c2912fa1ebf458d1aff25841e0e83ec06a",
+      "file": "4bfbec84df35ba16dab43c59765694b0dc61636a850d0e22179d36fec983922d"
+    },
+    "shot-02.svg": {
+      "source": "9157ca81769947bf3d64cb617fca7dbc8b7cd2eab165b8c73f167d006d0f710b",
+      "file": "0890aff11850e6faf859b23142d31a840e42d33824ab55d3a8d9ec0a8b8eeaf4"
+    },
+    "shot-03.svg": {
+      "source": "3dd6ccdf06e2d6fdd831e944b0af841d2ae4e167e05e0ef1721ffc04583df4e2",
+      "file": "44ce10b22eaa1884fdc490ed727b884a999dc24c4502b5a912a5559a11d1a752"
+    }
+  }
 }
