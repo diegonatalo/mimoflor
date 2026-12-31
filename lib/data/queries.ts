@@ -10,11 +10,11 @@ import { giftIdSchema } from "@/lib/schema";
 // módulo é carregado no build (página do link), então é aqui que o deploy de produção para sem ela.
 assertProductionSecrets(["RATE_LIMIT_SECRET"]);
 
-/** O presente cifrado de um link. `null` quando o código não existe ou o link venceu. */
-export const getSealedGift = async (id: string): Promise<Sealed | null> => {
+/** O presente cifrado de um link e até quando ele abre. `null` quando o código não existe ou o link venceu. */
+export const getSealedGift = async (id: string): Promise<(Sealed & { expiresAt: Date }) | null> => {
   if (!giftIdSchema.safeParse(id).success) return null;
   const [row] = await db
-    .select({ ciphertext: gifts.ciphertext, iv: gifts.iv })
+    .select({ ciphertext: gifts.ciphertext, iv: gifts.iv, expiresAt: gifts.expiresAt })
     .from(gifts)
     .where(and(eq(gifts.id, id), gt(gifts.expiresAt, sql`now()`)))
     .limit(1);

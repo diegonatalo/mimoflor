@@ -139,6 +139,8 @@ test.describe("foco", () => {
 
     await page.getByRole("button", { name: "Enviar flor" }).click();
     await page.getByRole("button", { name: "Criar outra flor" }).click();
+    // o link não foi copiado: a tela pergunta antes
+    await page.getByRole("button", { name: "Criar outra", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Rosa" })).toBeFocused();
   });
 

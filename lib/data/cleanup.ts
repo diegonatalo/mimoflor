@@ -1,9 +1,10 @@
 import { lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { gifts, rateLimits } from "@/lib/db/schema";
+import { STORE_LIMITS } from "@/lib/sealed";
 
 /** Intervalo mínimo entre duas faxinas oportunistas na mesma instância do servidor. */
-export const CLEANUP_EVERY_MS = 10 * 60 * 1000;
+export const CLEANUP_EVERY_MS = STORE_LIMITS.cleanupMinutes * 60 * 1000;
 
 let lastRun = Number.NEGATIVE_INFINITY;
 

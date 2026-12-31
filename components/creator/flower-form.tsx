@@ -175,6 +175,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
           type="text"
           value={draft.to}
           onChange={(event) => onChange({ to: event.target.value })}
+          readOnly={sending}
           maxLength={GIFT_LIMITS.to}
           placeholder="Nome de quem vai receber"
           autoComplete="off"
@@ -197,6 +198,7 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
           rows={3}
           value={draft.note}
           onChange={(event) => onChange({ note: event.target.value })}
+          readOnly={sending}
           maxLength={GIFT_LIMITS.note}
           placeholder="Escreva o que você quer que a pessoa leia depois da flor (opcional)"
           className={cn(INPUT, "resize-none bg-surface font-serif leading-normal")}

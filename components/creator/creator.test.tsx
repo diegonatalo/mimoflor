@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Creator } from "@/components/creator/creator";
@@ -191,12 +191,24 @@ describe("Creator", () => {
     expect(screen.getByRole("checkbox", { name: "Apagar a versão anterior ao enviar" })).toBeChecked();
   });
 
+  it("sem ter copiado o link da anterior, o aviso não manda abrir um link que a pessoa não tem", async () => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+    remove.mockResolvedValue({ ok: false, error: "Muitos pedidos em pouco tempo." });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("ela some sozinha depois de 90 dias");
+  });
+
   it("avisa quando não deu para apagar a versão anterior", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     remove.mockResolvedValue({ ok: false, error: "Muitos pedidos em pouco tempo." });
     const user = userEvent.setup();
     render(<Creator />);
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Copiar" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
@@ -246,11 +258,48 @@ describe("Creator", () => {
     expect(screen.getByRole("link", { name: "Termos de uso" })).toHaveAttribute("href", "/termos");
   });
 
+  it("sem copiar o link, criar outra flor pergunta antes, e voltar mantém o link na tela", async () => {
+    send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
+    const user = userEvent.setup();
+    render(<Creator />);
+    await fill(user, "Bilhete surpresa", "Oi");
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Criar outra flor" }));
+    expect(screen.getByRole("group", { name: "Sair sem copiar o link?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Voltar ao link" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("textbox", { name: "Link da flor" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Criar outra flor" })).toHaveFocus());
+
+    await user.click(screen.getByRole("button", { name: "Criar outra flor" }));
+    await user.click(screen.getByRole("button", { name: "Criar outra" }));
+    expect(screen.getByRole("textbox", { name: "Bilhete surpresa" })).toHaveValue("");
+  });
+
+  it("enquanto a flor é guardada, o texto não muda: ele ficaria fora dela", async () => {
+    let finish: (result: { ok: false; error: string }) => void = () => {};
+    send.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    render(<Creator />);
+    await fill(user, "Para", "Ana");
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await fill(user, "Bilhete surpresa", "Atrasado");
+    await user.click(screen.getByRole("radio", { name: "Girassol" }));
+    expect(screen.getByRole("textbox", { name: "Bilhete surpresa" })).toHaveValue("");
+    expect(screen.getByRole("radio", { name: "Girassol" })).not.toBeChecked();
+
+    await act(async () => finish({ ok: false, error: "Tente de novo." }));
+    await fill(user, "Bilhete surpresa", "Agora sim");
+    expect(screen.getByRole("textbox", { name: "Bilhete surpresa" })).toHaveValue("Agora sim");
+  });
+
   it("criar outra flor não apaga a anterior", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     const user = userEvent.setup();
     render(<Creator />);
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Copiar" }));
     await user.click(await screen.findByRole("button", { name: "Criar outra flor" }));
     expect(screen.queryByRole("checkbox", { name: "Apagar a versão anterior ao enviar" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
@@ -334,6 +383,8 @@ describe("Creator", () => {
     await user.click(screen.getByRole("radio", { name: "Lírio" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name }));
+    // sem o link copiado, "Criar outra flor" pergunta antes
+    if (name === "Criar outra flor") await user.click(screen.getByRole("button", { name: "Criar outra" }));
     const expected = name === "Mudar a flor" ? "Lírio" : "Rosa";
     expect(screen.getByRole("radio", { name: expected })).toHaveFocus();
   });

@@ -4,6 +4,8 @@ export const STORE_LIMITS = {
   ciphertext: 4096,
   /** Por quantos dias o link funciona. */
   days: 90,
+  /** Depois de abrir ou apagar uma flor, a limpeza das vencidas roda no máximo a cada tantos minutos. */
+  cleanupMinutes: 10,
   /** Quantas flores um mesmo IP (ou faixa /64 de IPv6) cria por hora. */
   perHour: 30,
   /** Quantas flores um mesmo IP (ou faixa /64 de IPv6) cria por dia. */
