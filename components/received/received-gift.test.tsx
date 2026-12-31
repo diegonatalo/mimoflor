@@ -22,7 +22,7 @@ const GIFT: Gift = {
 const openWith = async (gift: Gift, hash?: (key: string) => string) => {
   const { key, ...sealed } = await sealGift(gift);
   window.location.hash = hash ? hash(key) : key;
-  render(<ReceivedGift id={ID} sealed={sealed} />);
+  render(<ReceivedGift id={ID} sealed={sealed} expiresAt={new Date("2027-04-01T01:30:00Z")} />);
 };
 
 const reduceMotion = (reduce: boolean) =>
@@ -60,6 +60,23 @@ describe("ReceivedGift", () => {
     expect(deleteGift).toHaveBeenCalledWith(ID, token);
     expect(await screen.findByRole("heading", { name: "A flor foi apagada" })).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Apagar esta flor" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["sem a chave", () => "", "Este link está incompleto"],
+    ["com a chave cortada", (key: string) => key.slice(0, -4), "Não deu para abrir esta flor"],
+  ])("quem enviou consegue apagar também pelo link %s", async (_, hash, heading) => {
+    rememberSentGift(ID, newDeleteToken());
+    await openWith(GIFT, hash);
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apagar esta flor" })).toBeInTheDocument();
+  });
+
+  it("diz até que dia o link abre a flor, no dia do Brasil", async () => {
+    const user = userEvent.setup();
+    await openWith(GIFT);
+    await user.click(await screen.findByRole("button", { name: "Abrir a flor" }));
+    expect(screen.getByText("Este link abre a flor até 31 de março de 2027.")).toBeInTheDocument();
   });
 
   it("mostra o convite e, ao tocar, a flor e a mensagem", async () => {
@@ -111,7 +128,7 @@ describe("ReceivedGift", () => {
 
   it("até o JavaScript carregar, só diz que está abrindo: o servidor não vê a chave", async () => {
     const { ciphertext, iv } = await sealGift(GIFT);
-    const html = renderToString(<ReceivedGift id={ID} sealed={{ ciphertext, iv }} />);
+    const html = renderToString(<ReceivedGift id={ID} sealed={{ ciphertext, iv }} expiresAt={new Date()} />);
     expect(html).toContain("Abrindo a flor…");
     expect(html).not.toContain("Este link está incompleto");
   });

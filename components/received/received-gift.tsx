@@ -20,7 +20,7 @@ import { openGift, type Sealed } from "@/lib/gift-crypto";
 type Opened = { key: string; gift: Gift | null };
 
 /** Quem recebe: decifra com a chave do `#`, mostra o convite e, ao tocar, a flor nasce. */
-export const ReceivedGift = ({ id, sealed }: { id: string; sealed: Sealed }) => {
+export const ReceivedGift = ({ id, sealed, expiresAt }: { id: string; sealed: Sealed; expiresAt: Date }) => {
   const key = useLocationHash();
   const [opened, setOpened] = useState<Opened | null>(null);
   // só existe no navegador de quem enviou a flor
@@ -42,20 +42,21 @@ export const ReceivedGift = ({ id, sealed }: { id: string; sealed: Sealed }) => 
     return <Problem focus title="A flor foi apagada" text="Quem abrir o link agora vai ver que ela não está mais aqui." />;
   }
   if (key === null) return <Opening />;
-  if (!key) {
-    return <Problem title="Este link está incompleto" text="Falta o final do endereço, onde fica a chave da flor. Peça para enviarem o link inteiro de novo." />;
-  }
-  if (!opened || opened.key !== key) return <Opening />;
-  if (!opened.gift) {
-    return <Problem title="Não deu para abrir esta flor" text="O link pode ter sido cortado no caminho. Peça para enviarem de novo, inteiro." />;
-  }
+  // apagar não precisa da chave: quem enviou também consegue pelo link cortado
   const senderTools = deleteToken && (
     <div className="mt-4 flex flex-col items-center gap-1 border-t border-line pt-3">
       <p className="text-[13px] text-muted">Você enviou esta flor deste aparelho.</p>
       <DeleteGift id={id} token={deleteToken} onDeleted={() => setDeleted(true)} />
     </div>
   );
-  return <GiftReveal gift={opened.gift} senderTools={senderTools} />;
+  if (!key) {
+    return <Problem title="Este link está incompleto" text="Falta o final do endereço, onde fica a chave da flor. Peça para enviarem o link inteiro de novo." tools={senderTools} />;
+  }
+  if (!opened || opened.key !== key) return <Opening />;
+  if (!opened.gift) {
+    return <Problem title="Não deu para abrir esta flor" text="O link pode ter sido cortado no caminho. Peça para enviarem de novo, inteiro." tools={senderTools} />;
+  }
+  return <GiftReveal gift={opened.gift} expiresAt={expiresAt} senderTools={senderTools} />;
 };
 
 /** No convite, o topo não mostra a marca: a surpresa é a flor. */
@@ -83,7 +84,7 @@ const Opening = () => (
   </Shell>
 );
 
-const Problem = ({ title, text, focus = false }: { title: string; text: string; focus?: boolean }) => {
+const Problem = ({ title, text, tools, focus = false }: { title: string; text: string; tools?: ReactNode; focus?: boolean }) => {
   const heading = useRef<HTMLHeadingElement>(null);
   // depois de apagar, o foco (que estava no botão que sumiu) vai para o aviso
   useEffect(() => {
@@ -100,11 +101,14 @@ const Problem = ({ title, text, focus = false }: { title: string; text: string; 
           Criar uma flor
         </Link>
       </div>
+      {tools}
     </Shell>
   );
 };
 
-const GiftReveal = ({ gift, senderTools }: { gift: Gift; senderTools: ReactNode }) => {
+const EXPIRY = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" });
+
+const GiftReveal = ({ gift, expiresAt, senderTools }: { gift: Gift; expiresAt: Date; senderTools: ReactNode }) => {
   const [open, setOpen] = useState(false);
   const [bloom, setBloom] = useState(0);
   const [noteShown, setNoteShown] = useState(false);
@@ -202,6 +206,7 @@ const GiftReveal = ({ gift, senderTools }: { gift: Gift; senderTools: ReactNode 
         <button type="button" onClick={replay} className={QUIET_BUTTON}>
           <ReplayIcon /> Ver nascer de novo
         </button>
+        <p className="text-[13px] text-muted">Este link abre a flor até {EXPIRY.format(expiresAt)}.</p>
       </div>
       {senderTools}
     </Shell>

@@ -30,7 +30,8 @@ export default async function ReceivedPage({ params }: PageProps) {
   // Abrir uma flor é a ação mais comum: depois da resposta, apaga as vencidas, para o prazo da
   // política valer mesmo quando ninguém cria flores (lib/data/cleanup.ts).
   after(() => purgeExpiredSometimes());
-  const sealed = await getSealedGift(id);
-  if (!sealed) notFound();
-  return <ReceivedGift id={id} sealed={sealed} />;
+  const found = await getSealedGift(id);
+  if (!found) notFound();
+  const { expiresAt, ...sealed } = found;
+  return <ReceivedGift id={id} sealed={sealed} expiresAt={expiresAt} />;
 }

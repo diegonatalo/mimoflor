@@ -13,32 +13,35 @@ import { newDeleteToken } from "@/lib/delete-token";
 import { flowerName } from "@/lib/flowers";
 import type { Gift } from "@/lib/gift";
 import { sealGift, type Sealed } from "@/lib/gift-crypto";
+import { STORE_LIMITS } from "@/lib/sealed";
 import { giftUrl } from "@/lib/share";
 import { FlowerForm } from "./flower-form";
 import { SharePanel } from "./share-panel";
 
 type Sent = { gift: Gift; link: string; id: string; deleteToken: string; notice?: string };
 /** A flor já enviada que a nova versão substitui (depois de "Mudar a flor"). */
-type Previous = { id: string; deleteToken: string };
+type Previous = { id: string; deleteToken: string; linkTaken: boolean };
 /** O último envio que não teve resposta boa, para repetir o mesmo pedido se nada mudou. */
 type Attempt = { draft: Draft; gift: Gift; key: string; sealed: Sealed; deleteToken: string };
 
 const KEPT_PREVIOUS =
   "Não deu para apagar a versão anterior: o link dela continua funcionando. Para apagá-la, abra esse link neste navegador.";
+const KEPT_UNSHARED = `Não deu para apagar a versão anterior. O link dela não foi copiado nem enviado, e ela some sozinha depois de ${STORE_LIMITS.days} dias.`;
 
 /**
  * Apaga a versão anterior com o token que só este navegador tem (o mesmo de "Apagar esta flor").
  * Devolve um aviso quando ela continua no ar.
  */
 const removePrevious = async (previous: Previous): Promise<string | undefined> => {
+  const kept = previous.linkTaken ? KEPT_PREVIOUS : KEPT_UNSHARED;
   try {
     const result = await deleteGift(previous.id, previous.deleteToken);
     // se ela já não existe (apagada em outra aba ou vencida), não há o que avisar
-    if (!result.ok && !result.gone) return KEPT_PREVIOUS;
+    if (!result.ok && !result.gone) return kept;
     forgetSentGift(previous.id);
     return undefined;
   } catch {
-    return KEPT_PREVIOUS;
+    return kept;
   }
 };
 
@@ -58,7 +61,10 @@ export const Creator = () => {
   // o texto não fica guardado no aparelho (é promessa da política): recarregar o perderia. Com a
   // flor enviada, quem cuida do aviso é o SharePanel, enquanto o link não sai daqui.
   useLeaveWarning(!sent && Boolean(draft.to.trim() || draft.note.trim()));
-  const change = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+  // durante o envio a flor já foi cifrada: uma mudança ficaria fora dela, sem aviso
+  const change = (patch: Partial<Draft>) => {
+    if (!sending) setDraft((current) => ({ ...current, ...patch }));
+  };
 
   const send = async () => {
     setSending(true);
@@ -105,8 +111,8 @@ export const Creator = () => {
             id={sent.id}
             deleteToken={sent.deleteToken}
             notice={sent.notice}
-            onBack={() => {
-              setPrevious({ id: sent.id, deleteToken: sent.deleteToken });
+            onBack={(linkTaken) => {
+              setPrevious({ id: sent.id, deleteToken: sent.deleteToken, linkTaken });
               setReplacePrevious(true);
               setReturned(true);
               setSent(null);
@@ -138,7 +144,7 @@ export const Creator = () => {
               sending={sending}
               error={error}
               replacePrevious={previous ? replacePrevious : undefined}
-              onReplacePreviousChange={setReplacePrevious}
+              onReplacePreviousChange={(replace) => !sending && setReplacePrevious(replace)}
               focusOnMount={returned}
             />
           </div>

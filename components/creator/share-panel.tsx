@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { DeleteGift } from "@/components/delete-gift";
 import { Flower } from "@/components/flower";
 import { BackIcon, ChatIcon, CheckIcon, CopyIcon, ShareIcon } from "@/components/icons";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui";
 import { useCanShare } from "@/hooks/use-browser";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { cn } from "@/lib/cn";
@@ -21,8 +21,8 @@ type SharePanelProps = {
   deleteToken: string;
   /** aviso sobre a versão anterior, quando ela não pôde ser apagada */
   notice?: string;
-  /** volta para a criação, com tudo como estava */
-  onBack: () => void;
+  /** volta para a criação, com tudo como estava; diz se o link já foi copiado ou compartilhado */
+  onBack: (linkTaken: boolean) => void;
   /** começa uma flor nova, do zero */
   onRestart: () => void;
 };
@@ -41,6 +41,14 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
   // a chave só existe no link: até ele ser copiado ou compartilhado, sair da página o perde de vez
   const [linkTaken, setLinkTaken] = useState(false);
   useLeaveWarning(!linkTaken && !deleted);
+  // "Criar outra flor" também tira o link da tela: sem ele copiado, pergunta antes
+  const [confirming, setConfirming] = useState(false);
+  const restartButton = useRef<HTMLButtonElement>(null);
+  const questionId = useId();
+  const cancelRestart = () => {
+    setConfirming(false);
+    requestAnimationFrame(() => restartButton.current?.focus());
+  };
   const canShare = useCanShare();
   const heading = useRef<HTMLHeadingElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
@@ -118,7 +126,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
       </div>
 
       <div className="flex flex-col lg:flex-1">
-        <button type="button" onClick={onBack} className="mb-2 inline-flex min-h-11 w-fit cursor-pointer items-center gap-1.5 rounded-full pr-3 text-[15px] text-muted hover:text-ink">
+        <button type="button" onClick={() => onBack(linkTaken)} className="mb-2 inline-flex min-h-11 w-fit cursor-pointer items-center gap-1.5 rounded-full pr-3 text-[15px] text-muted hover:text-ink">
           <BackIcon /> Mudar a flor
         </button>
         <h1 ref={heading} tabIndex={-1} className="font-serif text-[28px] font-medium tracking-[-0.01em] focus:outline-none lg:text-4xl">
@@ -179,10 +187,38 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
           <a href={link} target="_blank" rel="noopener" className="min-h-11 max-w-full content-center wrap-anywhere text-muted underline underline-offset-4 hover:text-ink">
             Ver como {gift.to || "a pessoa"} vai receber
           </a>
-          <button type="button" onClick={onRestart} className="min-h-11 cursor-pointer text-muted underline underline-offset-4 hover:text-ink">
-            Criar outra flor
-          </button>
+          {!confirming && (
+            <button
+              ref={restartButton}
+              type="button"
+              onClick={() => (linkTaken ? onRestart() : setConfirming(true))}
+              className="min-h-11 cursor-pointer text-muted underline underline-offset-4 hover:text-ink"
+            >
+              Criar outra flor
+            </button>
+          )}
         </div>
+        {confirming && (
+          <div
+            role="group"
+            aria-labelledby={questionId}
+            onKeyDown={(event) => event.key === "Escape" && cancelRestart()}
+            className="mt-2 w-full rounded-2xl border border-line bg-surface p-4 text-left"
+          >
+            <p id={questionId} className="text-[15px] font-semibold">
+              Sair sem copiar o link?
+            </p>
+            <p className="mt-1 text-sm leading-snug text-muted">Só este link abre a flor. Sem ele, ninguém vai conseguir vê-la.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={cancelRestart} autoFocus className={cn(GHOST_BUTTON, "min-h-11 px-4 text-[15px]")}>
+                Voltar ao link
+              </button>
+              <button type="button" onClick={onRestart} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-ink px-4 text-[15px] font-semibold text-bg">
+                Criar outra
+              </button>
+            </div>
+          </div>
+        )}
         <DeleteGift id={id} token={deleteToken} onDeleted={() => setDeleted(true)} className="mt-2 self-center lg:self-start" />
       </div>
     </div>
