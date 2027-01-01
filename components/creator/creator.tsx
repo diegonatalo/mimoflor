@@ -10,6 +10,7 @@ import { forgetSentGift, rememberSentGift } from "@/hooks/use-sent-gifts";
 import { createGift, deleteGift } from "@/lib/data/actions";
 import { newDeleteToken } from "@/lib/delete-token";
 import { flowerName } from "@/lib/flowers";
+import { serializeGift } from "@/lib/gift";
 import { sealGift } from "@/lib/gift-crypto";
 import { STORE_LIMITS } from "@/lib/sealed";
 import { giftUrl } from "@/lib/share";
@@ -81,17 +82,18 @@ export const Creator = () => {
     setSending(true);
     setError(null);
     try {
-      // A resposta pode ter se perdido com a flor já guardada: sem mudança no rascunho, vai o mesmo
-      // pedido de novo, e o servidor devolve essa flor em vez de criar outra.
+      // A resposta pode ter se perdido com a flor já guardada: sem mudança no que vai cifrado, sai o
+      // mesmo pedido de novo, e o servidor devolve essa flor em vez de criar outra. Vale o conteúdo:
+      // sair da tela e voltar cria outro objeto com o mesmo rascunho.
+      const gift = giftFromDraft(draft);
       let current = attempt;
-      if (current?.draft !== draft) {
-        const gift = giftFromDraft(draft);
+      if (!current || serializeGift(current.gift) !== serializeGift(gift)) {
         const { key, ...sealed } = await sealGift(gift);
         // só quem tem este token consegue apagar a flor depois; o servidor guarda só o hash dele
-        current = { draft, gift, key, sealed, deleteToken: newDeleteToken() };
+        current = { gift, key, sealed, deleteToken: newDeleteToken() };
         setAttempt(current);
       }
-      const { gift, key, sealed, deleteToken } = current;
+      const { key, sealed, deleteToken } = current;
       const result = await createGift({ ...sealed, deleteToken });
       if (result.ok) {
         setAttempt(null);

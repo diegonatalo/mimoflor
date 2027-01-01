@@ -20,7 +20,7 @@ export type Sent = {
 /** A flor já enviada que a nova versão substitui (depois de "Mudar a flor"). */
 export type Previous = Pick<Sent, "id" | "deleteToken" | "linkTaken">;
 /** O último envio que não teve resposta boa, para repetir o mesmo pedido se nada mudou. */
-export type Attempt = { draft: Draft; gift: Gift; key: string; sealed: Sealed; deleteToken: string };
+export type Attempt = { gift: Gift; key: string; sealed: Sealed; deleteToken: string };
 
 const useCreatorStates = () => {
   const [draft, setDraft] = useState<Draft>(INITIAL_DRAFT);

@@ -367,6 +367,20 @@ describe("Creator", () => {
     expect(third.ciphertext).not.toBe(first.ciphertext);
   });
 
+  it.each(["hidden", "gone"] as const)("sair e voltar (tela %s) antes de tentar de novo também repete o mesmo pedido", async (creator) => {
+    send.mockRejectedValueOnce(new Error("rede")).mockResolvedValueOnce({ ok: true, id: "abcDEF1234" });
+    const user = userEvent.setup();
+    const { rerender } = render(<Site creator="visible" />);
+    await fill(user, "Para", "Ana");
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await screen.findByRole("alert");
+    rerender(<Site creator={creator} />);
+    rerender(<Site creator="visible" />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    expect(await screen.findByText("Para Ana")).toBeInTheDocument();
+    expect(send.mock.calls[1][0]).toEqual(send.mock.calls[0][0]);
+  });
+
   it("mostra Privacidade e Termos na tela de criação", () => {
     render(<Creator />, { wrapper: CreatorProvider });
     expect(screen.getByRole("link", { name: "Privacidade" })).toHaveAttribute("href", "/privacidade");
