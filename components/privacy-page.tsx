@@ -1,6 +1,6 @@
 import { LegalLayout } from "@/components/legal-layout";
 import { LegalPage, type LegalSection } from "@/components/legal-page";
-import { STORE_LIMITS } from "@/lib/sealed";
+import { CLEANUP_SCHEDULE, STORE_LIMITS } from "@/lib/sealed";
 import { PRIVACY_EMAIL, SITE_NAME } from "@/lib/site";
 import { SENT_GIFTS_KEY, THEME_KEY } from "@/lib/storage-keys";
 
@@ -28,8 +28,8 @@ const sections: LegalSection[] = [
           Junto com ele ficam só o código do link, a data em que a flor foi criada, a data em que ela vence, para apagá-la
           no prazo, e um código embaralhado (SHA-256) do token de exclusão, que serve só para conferir o pedido de quem
           quiser apagar a flor. O link para de funcionar depois de{" "}
-          {STORE_LIMITS.days} dias, e tudo isso sai do banco na primeira limpeza automática depois do prazo. Ela roda a cada
-          flor enviada e, no máximo a cada {STORE_LIMITS.cleanupMinutes} minutos, quando alguém abre ou apaga uma flor. Se você apagar a flor antes, sai na hora. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
+          {STORE_LIMITS.days} dias, e tudo isso sai do banco na primeira limpeza automática depois do prazo.{" "}
+          {CLEANUP_SCHEDULE} Se você apagar a flor antes, sai na hora. Se você usar &quot;Mudar a flor&quot; e enviar de novo, a
           versão anterior é apagada do mesmo jeito assim que a nova estiver guardada, a menos que você desmarque essa opção.
         </li>
         <li>

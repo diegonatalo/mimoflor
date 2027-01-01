@@ -31,3 +31,6 @@ export const STORE_LIMITS = {
   /** Quantos pedidos para apagar uma flor um mesmo IP (ou faixa /64) faz por hora. */
   deletesPerHour: 30,
 } as const;
+
+/** Quando a limpeza (lib/data/cleanup.ts) roda, com as mesmas palavras na Privacidade, nos Termos e no FAQ. */
+export const CLEANUP_SCHEDULE = `Ela roda a cada flor enviada e, no máximo a cada ${STORE_LIMITS.cleanupMinutes} minutos, quando alguém abre ou apaga uma flor.`;

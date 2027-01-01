@@ -1,7 +1,7 @@
 /** Textos da landing (`/`). As seções ficam em `components/landing/`. */
 import type { FlowerChoice } from "@/lib/flowers";
 import { GIFT_LIMITS } from "@/lib/gift";
-import { STORE_LIMITS } from "@/lib/sealed";
+import { CLEANUP_SCHEDULE, STORE_LIMITS } from "@/lib/sealed";
 
 export const HERO = {
   kicker: "Um mimo em forma de flor",
@@ -84,7 +84,7 @@ export const FAQ = [
   },
   {
     q: "O link vale para sempre?",
-    a: `Ele funciona por ${STORE_LIMITS.days} dias. Depois disso, ele não abre mais, e a flor cifrada sai do banco na próxima vez que alguém enviar, abrir ou apagar uma flor.`,
+    a: `Ele funciona por ${STORE_LIMITS.days} dias. Depois disso, ele não abre mais, e a flor cifrada sai do banco na primeira limpeza automática depois do prazo. ${CLEANUP_SCHEDULE}`,
   },
 ];
 
