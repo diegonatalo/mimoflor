@@ -41,6 +41,29 @@ describe("Creator", () => {
     expect(screen.getByText(/2\/280/)).toBeInTheDocument();
   });
 
+  it.each([
+    ["Para", 40],
+    ["Bilhete surpresa", 280],
+  ])("colar em %s mais do que cabe avisa que o fim ficou de fora, até o texto mudar", async (name, limit) => {
+    const user = userEvent.setup();
+    render(<Creator />, { wrapper: CreatorProvider });
+    const field = screen.getByRole("textbox", { name });
+    const notice = `O texto colado não coube inteiro: o limite é de ${limit} caracteres, e o fim dele ficou de fora.`;
+    for (const region of screen.getAllByRole("status")) expect(region).toBeEmptyDOMElement();
+
+    // o que cabe justo (a quebra de linha no fim não conta) não avisa
+    await fill(user, name, `${"a".repeat(limit)}\n`);
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    await user.clear(field);
+
+    await fill(user, name, "a".repeat(limit - 1));
+    await user.paste("bc");
+    expect(field).toHaveValue(`${"a".repeat(limit - 1)}b`);
+    expect(screen.getByText(notice)).toHaveAttribute("role", "status");
+    await user.type(field, "{Backspace}");
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+
   it.each(["Para", "Bilhete surpresa"])("com texto em %s, pergunta antes de sair, e não guarda nada no aparelho", async (name) => {
     const user = userEvent.setup();
     render(<Creator />, { wrapper: CreatorProvider });

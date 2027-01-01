@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent } from "react";
 import { Flower } from "@/components/flower";
 import { ArrowIcon } from "@/components/icons";
 import { INPUT, PRIMARY_BUTTON } from "@/components/ui";
@@ -13,6 +13,35 @@ const SWATCH: Record<Draft["color"], string> = {
   red: "radial-gradient(circle at 35% 30%, #FF9DB0, #B3123A 72%)",
   blue: "radial-gradient(circle at 35% 30%, #BCD6FF, #2350C8 72%)",
 };
+
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+/** O `maxLength` corta o fim do que é colado sem dizer nada: aqui a tela fica sabendo que cortou. */
+const usePasteCut = (limit: number) => {
+  const [cut, setCut] = useState(false);
+  return {
+    cut,
+    onPaste: (event: ClipboardEvent<TextField>) => {
+      const { value, selectionStart, selectionEnd, readOnly } = event.currentTarget;
+      if (readOnly) return;
+      // o campo conta cada quebra de linha como um caractere; espaço que sobra no fim não faz falta
+      const pasted = event.clipboardData.getData("text").replace(/\r\n/g, "\n").trimEnd();
+      const replaced = (selectionEnd ?? 0) - (selectionStart ?? 0);
+      setCut(value.length - replaced + pasted.length > limit);
+    },
+    /** qualquer outra mudança no texto tira o aviso */
+    onEdit: (event: ChangeEvent<TextField>) => {
+      if ((event.nativeEvent as InputEvent).inputType !== "insertFromPaste") setCut(false);
+    },
+  };
+};
+
+/** Região sempre na tela (vazia, sem ocupar lugar), para o leitor de tela anunciar o aviso. */
+const PasteNotice = ({ cut, limit }: { cut: boolean; limit: number }) => (
+  <p role="status" className={cut ? "text-sm text-accent" : "sr-only"}>
+    {cut && `O texto colado não coube inteiro: o limite é de ${limit} caracteres, e o fim dele ficou de fora.`}
+  </p>
+);
 
 type FlowerFormProps = {
   draft: Draft;
@@ -65,6 +94,8 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
   useLayoutEffect(() => {
     if (formRef.current) adopt(formRef.current);
   }, []);
+  const toPaste = usePasteCut(GIFT_LIMITS.to);
+  const notePaste = usePasteCut(GIFT_LIMITS.note);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!sending) onSubmit();
@@ -174,13 +205,18 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
           id={ids.to}
           type="text"
           value={draft.to}
-          onChange={(event) => onChange({ to: event.target.value })}
+          onChange={(event) => {
+            toPaste.onEdit(event);
+            onChange({ to: event.target.value });
+          }}
+          onPaste={toPaste.onPaste}
           readOnly={sending}
           maxLength={GIFT_LIMITS.to}
           placeholder="Nome de quem vai receber"
           autoComplete="off"
           className={INPUT}
         />
+        <PasteNotice cut={toPaste.cut} limit={GIFT_LIMITS.to} />
       </div>
 
       <div className="flex flex-col gap-2 rounded-[18px] bg-surface-2 p-3 pl-3.5">
@@ -197,12 +233,17 @@ export const FlowerForm = ({ draft, onChange, onSubmit, sending, error, replaceP
           aria-describedby={ids.hint}
           rows={3}
           value={draft.note}
-          onChange={(event) => onChange({ note: event.target.value })}
+          onChange={(event) => {
+            notePaste.onEdit(event);
+            onChange({ note: event.target.value });
+          }}
+          onPaste={notePaste.onPaste}
           readOnly={sending}
           maxLength={GIFT_LIMITS.note}
           placeholder="Escreva o que você quer que a pessoa leia depois da flor (opcional)"
           className={cn(INPUT, "resize-none bg-surface font-serif leading-normal")}
         />
+        <PasteNotice cut={notePaste.cut} limit={GIFT_LIMITS.note} />
       </div>
 
       {replacePrevious !== undefined && (
