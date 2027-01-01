@@ -7,6 +7,8 @@ vi.mock("@/lib/data/actions", () => ({ deleteGift: vi.fn() }));
 
 const LINK = "https://mimoflor.test/app/f/abcDEF1234#chave";
 const writeText = vi.fn();
+/** avisa quem cuida da pergunta antes de sair (creator-provider.tsx) que o link já saiu daqui */
+const onLinkTaken = vi.fn();
 
 const setNavigator = (key: "clipboard" | "share", value: unknown) => Object.defineProperty(navigator, key, { value, configurable: true });
 
@@ -17,6 +19,10 @@ const setup = () =>
       link={LINK}
       id="abcDEF1234"
       deleteToken={newDeleteToken()}
+      linkTaken={false}
+      onLinkTaken={onLinkTaken}
+      deleted={false}
+      onDeleted={() => {}}
       onBack={() => {}}
       onRestart={() => {}}
     />,
@@ -31,13 +37,11 @@ const expectLinkSelected = () => {
   expect(field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)).toBe(LINK);
 };
 
-/** O navegador perguntaria antes de recarregar ou fechar a aba? */
-const asksBeforeLeaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
-
 describe("SharePanel", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     writeText.mockReset();
+    onLinkTaken.mockReset();
     setNavigator("clipboard", { writeText });
   });
   afterEach(() => {
@@ -89,39 +93,35 @@ describe("SharePanel", () => {
     expectLinkSelected();
   });
 
-  it("pergunta antes de sair até o link ser copiado", async () => {
+  it("só a cópia que deu certo conta o link como levado", async () => {
     writeText.mockRejectedValueOnce(new DOMException("negado", "NotAllowedError")).mockResolvedValue(undefined);
     setup();
-    expect(asksBeforeLeaving()).toBe(true);
     await click("Copiar");
-    expect(asksBeforeLeaving()).toBe(true);
+    expect(onLinkTaken).not.toHaveBeenCalled();
 
     await click("Copiar");
-    expect(asksBeforeLeaving()).toBe(false);
-    // continua valendo depois que o botão volta a "Copiar"
-    act(() => vi.advanceTimersByTime(5_000));
-    expect(asksBeforeLeaving()).toBe(false);
+    expect(onLinkTaken).toHaveBeenCalledOnce();
   });
 
   it("copiar à mão, pelo campo do link, também conta", () => {
     setup();
     fireEvent.copy(screen.getByRole("textbox", { name: "Link da flor" }));
-    expect(asksBeforeLeaving()).toBe(false);
+    expect(onLinkTaken).toHaveBeenCalledOnce();
   });
 
-  it("compartilhar para de perguntar; fechar a folha sem escolher ninguém, não", async () => {
+  it("compartilhar também conta; fechar a folha sem escolher ninguém, não", async () => {
     const share = vi.fn().mockRejectedValueOnce(new DOMException("cancelado", "AbortError")).mockResolvedValue(undefined);
     setNavigator("share", share);
     setup();
     await click("Enviar pelo WhatsApp ou outro app");
-    expect(asksBeforeLeaving()).toBe(true);
+    expect(onLinkTaken).not.toHaveBeenCalled();
     await click("Enviar pelo WhatsApp ou outro app");
-    expect(asksBeforeLeaving()).toBe(false);
+    expect(onLinkTaken).toHaveBeenCalledOnce();
   });
 
   it("abrir o WhatsApp pelo wa.me também conta como compartilhar", () => {
     setup();
     fireEvent.click(screen.getByRole("link", { name: "WhatsApp" }));
-    expect(asksBeforeLeaving()).toBe(false);
+    expect(onLinkTaken).toHaveBeenCalledOnce();
   });
 });

@@ -59,6 +59,20 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+// Movimento que começa sozinho ao lado do formulário para em até 5 s (WCAG 2.2.2).
+test("a prévia da flor termina de se mover em até 5 s", async ({ page }) => {
+  await page.goto("/app");
+  const choices = [["Rosa", "Nacional"], ["Rosa", "Colombiana"], ["Girassol"], ["Hortênsia"], ["Lírio"], ["Buquê"]];
+  for (const names of choices) {
+    for (const name of names) await page.getByRole("radio", { name, exact: true }).check();
+    const end = await page
+      .getByRole("region", { name: "Prévia da flor" })
+      .evaluate((preview) => Math.max(...preview.getAnimations({ subtree: true }).map((item) => Number(item.effect?.getComputedTiming().endTime))));
+    expect(end, names.join(", ")).toBeGreaterThan(1_000);
+    expect(end, names.join(", ")).toBeLessThanOrEqual(5_000);
+  }
+});
+
 // Reflow (WCAG 1.4.10): a 320 px (zoom de 400%) nenhuma tela rola para o lado.
 test.describe("320×640 sem rolagem horizontal", () => {
   test.use({ viewport: { width: 320, height: 640 } });

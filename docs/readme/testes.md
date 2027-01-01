@@ -9,7 +9,7 @@ O Vitest cobre a cifragem (abre com a chave certa, recusa chave errada e texto a
 
 Contra o Postgres do CI, ele também confere as ações com o limite de flores ligado (por IP e faixa /64 por hora e por dia, por bloco /24 e /48 por dia, o teto do site por hora, o teto de flores vivas, a virada da janela e a faxina), que o E2E deixa desligado.
 
-O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, que a prévia do link tem imagem, que recarregar com texto digitado ou link não copiado pede confirmação, que quem enviou consegue apagar a flor e que "Mudar a flor" depois de enviar apaga o link anterior.
+O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, que a prévia do link tem imagem, que recarregar com texto digitado ou link não copiado pede confirmação (também em outra página do site), que quem enviou consegue apagar a flor e que "Mudar a flor" depois de enviar apaga o link anterior.
 
 Ele também passa o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) em todas as telas, da landing à flor aberta, nos temas claro e escuro, sem rolagem lateral a 320 px e com o foco no lugar certo ao voltar ao formulário. No CI, roda contra um Postgres descartável.
 

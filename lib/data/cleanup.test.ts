@@ -13,7 +13,7 @@ import { assertDevDatabase } from "@/lib/dev-database";
  * transação desfeita no fim: nada fica no banco. Sem DATABASE_URL, é pulado.
  */
 
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 const testSchema = `cleanup_test_${Date.now().toString(36)}`;
 const shared = vi.hoisted(() => ({ db: null as unknown as object }));
 

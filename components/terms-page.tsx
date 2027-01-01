@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LegalLayout } from "@/components/legal-layout";
 import { LegalPage, type LegalSection } from "@/components/legal-page";
 import { GIFT_LIMITS } from "@/lib/gift";
-import { STORE_LIMITS } from "@/lib/sealed";
+import { CLEANUP_SCHEDULE, STORE_LIMITS } from "@/lib/sealed";
 import { PRIVACY_EMAIL, SITE_NAME } from "@/lib/site";
 
 const number = (value: number) => value.toLocaleString("pt-BR");
@@ -28,8 +28,8 @@ const sections: LegalSection[] = [
           mensagens, então envie só para quem você quer.
         </p>
         <p>
-          Cada link funciona por {STORE_LIMITS.days} dias. Depois disso, ele não abre mais e não dá para recuperar a flor, que sai do banco na próxima vez que alguém enviar, abrir ou apagar uma. Detalhes
-          em{" "}
+          Cada link funciona por {STORE_LIMITS.days} dias. Depois disso, ele não abre mais e não dá para recuperar
+          a flor, que sai do banco na primeira limpeza automática depois do prazo. {CLEANUP_SCHEDULE} Detalhes em{" "}
           <Link href="/privacidade" className="font-semibold text-accent underline underline-offset-4">
             Privacidade
           </Link>
@@ -111,7 +111,7 @@ export const TermsPage = () => (
     <LegalPage
       title="Termos de uso"
       summary={`Resumo: as regras para usar o ${SITE_NAME}. Ao usar o app, você concorda com elas.`}
-      updatedAt="2026-12-25"
+      updatedAt="2027-01-01"
       sections={sections}
     />
   </LegalLayout>

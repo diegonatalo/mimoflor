@@ -21,7 +21,7 @@ import { STORE_LIMITS } from "@/lib/sealed";
  * teste põe o `reset_at` no passado. Sem DATABASE_URL, é pulado.
  */
 
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 const testSchema = `actions_test_${Date.now().toString(36)}`;
 
 // segredo fixo, para o teste saber qual é a chave de cada contagem (lido no import das ações)

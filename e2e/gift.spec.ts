@@ -19,6 +19,7 @@ test("a flor chega inteira em outro navegador e o bilhete aparece depois que ela
   await other.goto(link);
   await expect(title(other, "chegou uma flor pra você")).toBeVisible();
   await expect(other.getByText("Ana,")).toBeVisible();
+  await expect(other).toHaveTitle("Chegou uma flor pra você · Mimoflor");
 
   // o convite continua lá depois de recarregar: a flor está no banco
   await other.reload();
@@ -79,8 +80,15 @@ test("com a chave errada, a flor não abre", async ({ page }) => {
 test("um código que não existe leva à página da flor perdida", async ({ page }) => {
   await page.goto("/app/f/AAAAAAAAAA#chave");
   await expect(title(page, "Esta flor não está mais aqui")).toBeVisible();
+  await expect(page).toHaveTitle("Esta flor não está mais aqui · Mimoflor");
   await page.getByRole("link", { name: "Voltar para o app" }).click();
   await expect(page).toHaveURL(/\/app$/);
+});
+
+test("um endereço cortado também diz no título da aba que a flor não está lá", async ({ page }) => {
+  await page.goto("/app/f/AAAA");
+  await expect(title(page, "Esta flor não está mais aqui")).toBeVisible();
+  await expect(page).toHaveTitle("Esta flor não está mais aqui · Mimoflor");
 });
 
 test("dá para voltar e mudar a flor sem perder o que foi escrito", async ({ page }) => {
@@ -107,6 +115,22 @@ test("mudar a flor depois de enviar apaga o link anterior e só o novo abre", as
   await other.goto(second);
   await expect(other.getByText("Cauã,")).toBeVisible();
   await context.close();
+});
+
+test("o link novo aparece mesmo se o pedido para apagar o anterior nunca tem resposta", async ({ page }) => {
+  const first = await createFlower(page, { to: "Caio" });
+  await page.getByRole("button", { name: "Mudar a flor" }).click();
+
+  // dos pedidos daqui em diante, o primeiro guarda a flor nova e o segundo apaga a anterior
+  let posts = 0;
+  await page.route("**/app", async (route) => {
+    if (route.request().method() === "POST" && ++posts > 1) return;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Enviar flor" }).click();
+  await expect(page.getByRole("heading", { name: "Agora, a melhor parte." })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("textbox", { name: "Link da flor" })).not.toHaveValue(first);
+  await expect.poll(() => posts).toBe(2);
 });
 
 test("o buquê chega com a cor das rosas escolhida", async ({ page, browser }) => {
@@ -203,6 +227,23 @@ test("com texto digitado, recarregar pede confirmação e, se a pessoa fica, o t
   await page.getByRole("textbox", { name: "Para" }).fill("");
   await page.getByRole("textbox", { name: "Bilhete surpresa" }).fill("");
   expect(await asksOnReload(page)).toBe(false);
+});
+
+test("em outra página do site, recarregar ainda pede confirmação, e o texto espera a volta", async ({ page }) => {
+  await fillFlower(page, { to: "Ana", note: NOTE });
+  const footer = page.getByRole("navigation", { name: "Rodapé" });
+  await footer.getByRole("link", { name: "Privacidade" }).click();
+  await expect(title(page, "Privacidade")).toBeVisible();
+  expect(await asksOnReload(page)).toBe(true);
+
+  // o Next guarda só 3 telas escondidas: na volta, a de criação já foi descartada e nasce de novo
+  await footer.getByRole("link", { name: "Termos de uso" }).click();
+  await expect(title(page, "Termos de uso")).toBeVisible();
+  await page.getByRole("banner").getByRole("link", { name: "Mimoflor, página inicial" }).click();
+  await expect(title(page, /Mande uma flor que/)).toBeVisible();
+  await footer.getByRole("link", { name: "Abrir o app" }).click();
+  await expect(page.getByRole("textbox", { name: "Para" })).toHaveValue("Ana");
+  await expect(page.getByRole("textbox", { name: "Bilhete surpresa" })).toHaveValue(NOTE);
 });
 
 test("recarregar antes de copiar o link pede confirmação; depois de copiar, não", async ({ page }) => {

@@ -114,7 +114,7 @@ O Vitest cobre a cifragem (abre com a chave certa, recusa chave errada e texto a
 
 Contra o Postgres do CI, ele também confere as ações com o limite de flores ligado (por IP e faixa /64 por hora e por dia, por bloco /24 e /48 por dia, o teto do site por hora, o teto de flores vivas, a virada da janela e a faxina), que o E2E deixa desligado.
 
-O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, que a prévia do link tem imagem, que recarregar com texto digitado ou link não copiado pede confirmação, que quem enviou consegue apagar a flor e que "Mudar a flor" depois de enviar apaga o link anterior.
+O Playwright cria uma flor pela interface, abre o link num navegador limpo, confere que a chave nunca vai ao servidor e que o bilhete aparece depois da flor, que a prévia do link tem imagem, que recarregar com texto digitado ou link não copiado pede confirmação (também em outra página do site), que quem enviou consegue apagar a flor e que "Mudar a flor" depois de enviar apaga o link anterior.
 
 Ele também passa o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) em todas as telas, da landing à flor aberta, nos temas claro e escuro, sem rolagem lateral a 320 px e com o foco no lugar certo ao voltar ao formulário. No CI, roda contra um Postgres descartável.
 
@@ -165,7 +165,7 @@ Os prints da landing e deste README saem de `SCREENSHOTS=1 pnpm test:e2e e2e/scr
 3. O link é `/app/f/<código>#<chave>`. O que vem depois do `#` nunca sai do navegador: não chega ao servidor, ao banco nem aos logs.
 4. Quem recebe abre o link, o navegador busca o texto cifrado pelo código e decifra com a chave do `#`.
 5. Para quem enviou poder apagar a flor sem conta, o navegador sorteia também um token de exclusão. O servidor guarda só o SHA-256 dele; o token fica no `localStorage` de quem enviou (`mimoflor:sent-gifts:v1`), e a ação `deleteGift(id, token)` apaga a flor se o hash bater. Em "Mudar a flor" depois de enviar, a versão anterior é apagada assim (com o token dela) logo depois que a nova é guardada, a menos que quem envia desmarque a opção.
-6. O que se digita não é guardado no aparelho, e a chave só existe no link. Por isso o navegador pergunta antes de recarregar ou fechar a aba enquanto houver texto digitado, ou um link que ainda não foi copiado nem compartilhado; "Criar outra flor" faz a mesma pergunta na tela.
+6. O que se digita não é guardado no aparelho, e a chave só existe no link. Por isso o navegador pergunta antes de recarregar ou fechar a aba enquanto houver texto digitado, ou um link que ainda não foi copiado nem compartilhado, mesmo com a pessoa em outra página do site (o que está na criação fica na memória da aba, em `components/creator/creator-provider.tsx`); "Criar outra flor" faz a mesma pergunta na tela.
 
 | Peça | Onde fica |
 |---|---|
