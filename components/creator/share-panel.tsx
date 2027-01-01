@@ -136,11 +136,12 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, linkTaken, onL
         <p className="mb-[18px] mt-1.5 text-[15px] leading-normal text-muted">
           Envie o link e espere a reação. Quem abrir vai ver a flor nascer pétala por pétala.
         </p>
-        {notice && (
-          <p role="status" className="mb-[18px] rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-ink">
-            {notice}
-          </p>
-        )}
+        {/* a região já está na tela antes do aviso: só assim o leitor de tela o anuncia quando ele chega */}
+        <div role="status">
+          {notice && (
+            <p className="mb-[18px] rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-ink">{notice}</p>
+          )}
+        </div>
 
         <div className="flex items-center gap-2 rounded-2xl bg-surface-2 py-1.5 pl-3.5 pr-1.5">
           <label htmlFor={linkId} className="sr-only">

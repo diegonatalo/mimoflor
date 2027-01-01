@@ -205,7 +205,7 @@ describe("Creator", () => {
     expect(send.mock.invocationCallOrder[1]).toBeLessThan(remove.mock.invocationCallOrder[0]);
     // o navegador esquece a anterior e lembra só a nova
     expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}"))).toEqual(["ghiJKL5678"]);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("dá para manter a versão anterior ao mudar a flor", async () => {
@@ -245,7 +245,7 @@ describe("Creator", () => {
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("ela some sozinha depois de 90 dias");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("ela some sozinha depois de 90 dias"));
   });
 
   describe("quando a resposta de apagar a versão anterior não chega", () => {
@@ -308,9 +308,11 @@ describe("Creator", () => {
       let answer: (result: { ok: true }) => void = () => {};
       remove.mockReturnValue(new Promise((resolve) => (answer = resolve)));
       await resend();
-      expect(screen.queryByText(/Não deu para confirmar/)).not.toBeInTheDocument();
+      // a região do aviso já existe, vazia: é nela que o texto chega, para o leitor de tela o anunciar
+      const region = screen.getByRole("status");
+      expect(region).toBeEmptyDOMElement();
       await wait(11_000);
-      expect(screen.getByText(/Não deu para confirmar/)).toBeInTheDocument();
+      expect(region).toHaveTextContent("Não deu para confirmar");
       await act(async () => answer({ ok: true }));
       expect(screen.queryByText(/Não deu para confirmar/)).not.toBeInTheDocument();
       expect(remembered()).toEqual(["ghiJKL5678"]);
@@ -327,7 +329,7 @@ describe("Creator", () => {
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("o link dela pode continuar funcionando");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("o link dela pode continuar funcionando"));
     // o token da anterior fica guardado, para apagar depois pelo link antigo
     expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}")).sort()).toEqual(["abcDEF1234", "ghiJKL5678"]);
   });
