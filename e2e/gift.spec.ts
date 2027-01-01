@@ -109,6 +109,22 @@ test("mudar a flor depois de enviar apaga o link anterior e só o novo abre", as
   await context.close();
 });
 
+test("o link novo aparece mesmo se o pedido para apagar o anterior nunca tem resposta", async ({ page }) => {
+  const first = await createFlower(page, { to: "Caio" });
+  await page.getByRole("button", { name: "Mudar a flor" }).click();
+
+  // dos pedidos daqui em diante, o primeiro guarda a flor nova e o segundo apaga a anterior
+  let posts = 0;
+  await page.route("**/app", async (route) => {
+    if (route.request().method() === "POST" && ++posts > 1) return;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Enviar flor" }).click();
+  await expect(page.getByRole("heading", { name: "Agora, a melhor parte." })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("textbox", { name: "Link da flor" })).not.toHaveValue(first);
+  await expect.poll(() => posts).toBe(2);
+});
+
 test("o buquê chega com a cor das rosas escolhida", async ({ page, browser }) => {
   await page.goto("/app");
   await page.getByRole("radio", { name: "Buquê" }).check();

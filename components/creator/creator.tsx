@@ -66,6 +66,12 @@ export const Creator = () => {
     if (!sending) setDraft((current) => ({ ...current, ...patch }));
   };
 
+  /** Apaga a versão anterior com o link da nova já na tela; o aviso, se houver, chega depois. */
+  const replace = async (old: Previous, id: string) => {
+    const notice = await removePrevious(old);
+    if (notice) setSent((current) => (current?.id === id ? { ...current, notice } : current));
+  };
+
   const send = async () => {
     setSending(true);
     setError(null);
@@ -82,11 +88,12 @@ export const Creator = () => {
       const result = await createGift({ ...sealed, deleteToken });
       if (result.ok) {
         attempt.current = null;
-        rememberSentGift(result.id, deleteToken);
-        // a versão anterior só sai depois que a nova está guardada: nunca ficam as duas sem link
-        const notice = previous && replacePrevious ? await removePrevious(previous) : undefined;
+        // O link leva a única cópia da chave: ele aparece assim que a flor está guardada, e nada do
+        // que vem depois (lembrar a flor, apagar a anterior) pode atrasá-lo ou impedi-lo.
+        setSent({ gift, link: giftUrl(window.location.origin, result.id, key), id: result.id, deleteToken });
         setPrevious(null);
-        setSent({ gift, link: giftUrl(window.location.origin, result.id, key), id: result.id, deleteToken, notice });
+        rememberSentGift(result.id, deleteToken);
+        if (previous && replacePrevious) void replace(previous, result.id);
       } else setError(result.error);
     } catch {
       setError("Não deu para enviar agora. Confira a internet e tente de novo.");

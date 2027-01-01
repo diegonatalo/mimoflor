@@ -162,6 +162,26 @@ describe("Creator", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["demora sem fim", () => new Promise<never>(() => {})],
+    ["falha", () => Promise.reject(new Error("rede"))],
+  ])("o link novo aparece mesmo quando apagar a versão anterior %s", async (_, answer) => {
+    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+    remove.mockImplementation(answer);
+    const user = userEvent.setup();
+    render(<Creator />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+
+    const link = await screen.findByRole<HTMLInputElement>("textbox", { name: "Link da flor" });
+    expect(link.value).toMatch(/\/app\/f\/ghiJKL5678#[A-Za-z0-9_-]{22}$/);
+    expect(remove).toHaveBeenCalled();
+    // e dá para voltar e enviar outra: a tela não ficou presa em "Guardando a flor…"
+    await user.click(screen.getByRole("button", { name: "Mudar a flor" }));
+    expect(screen.getByRole("button", { name: "Enviar flor" })).toHaveAttribute("aria-disabled", "false");
+  });
+
   it("dá para manter a versão anterior ao mudar a flor", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     const user = userEvent.setup();
