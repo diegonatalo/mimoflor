@@ -10,11 +10,12 @@
 }
 
 /*
- * Um balanço só, de 4 s, depois de nascer: movimento que começa sozinho e dura mais de 5 s
- * precisaria de botão de pausa (WCAG 2.2.2), e a prévia fica ao lado do formulário.
+ * Um balanço só, depois de nascer, no que sobra de 5 s: movimento que começa sozinho e dura mais
+ * que isso, contando o nascimento, precisaria de botão de pausa (WCAG 2.2.2), e a prévia fica ao
+ * lado do formulário.
  */
 .flower-bloom {
-  animation: flower-sway 4s ease-in-out var(--sway-delay, 3s) 1;
+  animation: flower-sway calc(5s - var(--sway-delay, 3s)) ease-in-out var(--sway-delay, 3s) 1;
 }
 
 .flower-bloom .fl-stem {
