@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Creator } from "@/components/creator/creator";
 import { fromBase64Url } from "@/lib/base64url";
 import { createGift, deleteGift } from "@/lib/data/actions";
@@ -162,26 +162,6 @@ describe("Creator", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it.each([
-    ["demora sem fim", () => new Promise<never>(() => {})],
-    ["falha", () => Promise.reject(new Error("rede"))],
-  ])("o link novo aparece mesmo quando apagar a versão anterior %s", async (_, answer) => {
-    send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
-    remove.mockImplementation(answer);
-    const user = userEvent.setup();
-    render(<Creator />);
-    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
-    await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
-    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
-
-    const link = await screen.findByRole<HTMLInputElement>("textbox", { name: "Link da flor" });
-    expect(link.value).toMatch(/\/app\/f\/ghiJKL5678#[A-Za-z0-9_-]{22}$/);
-    expect(remove).toHaveBeenCalled();
-    // e dá para voltar e enviar outra: a tela não ficou presa em "Guardando a flor…"
-    await user.click(screen.getByRole("button", { name: "Mudar a flor" }));
-    expect(screen.getByRole("button", { name: "Enviar flor" })).toHaveAttribute("aria-disabled", "false");
-  });
-
   it("dá para manter a versão anterior ao mudar a flor", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     const user = userEvent.setup();
@@ -222,6 +202,75 @@ describe("Creator", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("ela some sozinha depois de 90 dias");
   });
 
+  describe("quando a resposta de apagar a versão anterior não chega", () => {
+    beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] }));
+    afterEach(() => {
+      // o requestAnimationFrame do jsdom também espera um setTimeout: sem soltá-lo, ele para nos testes seguintes
+      act(() => void vi.runOnlyPendingTimers());
+      vi.useRealTimers();
+    });
+
+    /** Envia, copia o link, muda a flor e envia de novo: aqui a anterior é apagada. */
+    const resend = async () => {
+      send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<Creator />);
+      await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+      await user.click(await screen.findByRole("button", { name: "Copiar" }));
+      await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
+      await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+      await screen.findByRole("textbox", { name: "Link da flor" });
+      return user;
+    };
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const remembered = () => Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}"));
+
+    it.each([
+      ["demora sem fim", () => new Promise<never>(() => {})],
+      ["falha", () => Promise.reject(new Error("rede"))],
+    ])("o link novo aparece mesmo quando apagar a versão anterior %s", async (_, answer) => {
+      remove.mockImplementation(answer);
+      const user = await resend();
+      const link = screen.getByRole<HTMLInputElement>("textbox", { name: "Link da flor" });
+      expect(link.value).toMatch(/\/app\/f\/ghiJKL5678#[A-Za-z0-9_-]{22}$/);
+      expect(remove).toHaveBeenCalled();
+      // e dá para voltar e enviar outra: a tela não ficou presa em "Guardando a flor…"
+      await user.click(screen.getByRole("button", { name: "Mudar a flor" }));
+      expect(screen.getByRole("button", { name: "Enviar flor" })).toHaveAttribute("aria-disabled", "false");
+    });
+
+    it("repete o pedido uma vez, e a flor que já saiu conta como apagada", async () => {
+      remove.mockRejectedValueOnce(new Error("rede")).mockResolvedValueOnce({ ok: false, gone: true, error: "Esta flor já foi apagada ou venceu." });
+      await resend();
+      await wait(3_000);
+      expect(remove).toHaveBeenCalledTimes(2);
+      expect(remove.mock.calls[1]).toEqual(remove.mock.calls[0]);
+      expect(screen.queryByText(/Não deu para confirmar/)).not.toBeInTheDocument();
+      expect(remembered()).toEqual(["ghiJKL5678"]);
+    });
+
+    it("depois da segunda falha, para e diz que não deu para confirmar", async () => {
+      remove.mockRejectedValue(new Error("rede"));
+      await resend();
+      await wait(60_000);
+      expect(remove).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("status")).toHaveTextContent("o link dela pode continuar funcionando");
+      expect(remembered().sort()).toEqual(["abcDEF1234", "ghiJKL5678"]);
+    });
+
+    it("sem resposta nenhuma, avisa depois de um tempo; a confirmação atrasada tira o aviso", async () => {
+      let answer: (result: { ok: true }) => void = () => {};
+      remove.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      await resend();
+      expect(screen.queryByText(/Não deu para confirmar/)).not.toBeInTheDocument();
+      await wait(11_000);
+      expect(screen.getByText(/Não deu para confirmar/)).toBeInTheDocument();
+      await act(async () => answer({ ok: true }));
+      expect(screen.queryByText(/Não deu para confirmar/)).not.toBeInTheDocument();
+      expect(remembered()).toEqual(["ghiJKL5678"]);
+    });
+  });
+
   it("avisa quando não deu para apagar a versão anterior", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     remove.mockResolvedValue({ ok: false, error: "Muitos pedidos em pouco tempo." });
@@ -232,7 +281,7 @@ describe("Creator", () => {
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("o link dela continua funcionando");
+    expect(await screen.findByRole("status")).toHaveTextContent("o link dela pode continuar funcionando");
     // o token da anterior fica guardado, para apagar depois pelo link antigo
     expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}")).sort()).toEqual(["abcDEF1234", "ghiJKL5678"]);
   });
@@ -247,7 +296,7 @@ describe("Creator", () => {
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
     expect(await screen.findByRole("heading", { name: "Agora, a melhor parte." })).toBeInTheDocument();
-    expect(screen.queryByText(/o link dela continua funcionando/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Não deu para confirmar/)).not.toBeInTheDocument();
     expect(Object.keys(JSON.parse(localStorage.getItem(SENT_GIFTS_KEY) ?? "{}"))).toEqual(["ghiJKL5678"]);
   });
 

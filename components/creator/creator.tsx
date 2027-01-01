@@ -24,24 +24,35 @@ type Previous = { id: string; deleteToken: string; linkTaken: boolean };
 /** O último envio que não teve resposta boa, para repetir o mesmo pedido se nada mudou. */
 type Attempt = { draft: Draft; gift: Gift; key: string; sealed: Sealed; deleteToken: string };
 
-const KEPT_PREVIOUS =
-  "Não deu para apagar a versão anterior: o link dela continua funcionando. Para apagá-la, abra esse link neste navegador.";
-const KEPT_UNSHARED = `Não deu para apagar a versão anterior. O link dela não foi copiado nem enviado, e ela some sozinha depois de ${STORE_LIMITS.days} dias.`;
+// Sem a confirmação do servidor não dá para saber: a flor pode ter saído e só a resposta ter se perdido.
+const UNCONFIRMED =
+  "Não deu para confirmar que a versão anterior foi apagada: o link dela pode continuar funcionando. Para conferir ou apagar, abra esse link neste navegador.";
+const UNCONFIRMED_UNSHARED = `Não deu para confirmar que a versão anterior foi apagada. O link dela não foi copiado nem enviado, e ela some sozinha depois de ${STORE_LIMITS.days} dias.`;
+
+/** Espera antes da segunda e última tentativa de apagar, para uma queda rápida da rede passar. */
+const RETRY_MS = 2_000;
+/** Sem resposta em tanto tempo, a tela avisa. A confirmação que chegar depois tira o aviso. */
+const CONFIRM_MS = 10_000;
+
+/** Pede para apagar com o token que só este navegador tem (o mesmo de "Apagar esta flor"). */
+const requestRemoval = async ({ id, deleteToken }: Previous): Promise<boolean> => {
+  const result = await deleteGift(id, deleteToken);
+  // se ela já não existe (apagada em outra aba ou vencida), dá no mesmo
+  if (!result.ok && !result.gone) return false;
+  forgetSentGift(id);
+  return true;
+};
 
 /**
- * Apaga a versão anterior com o token que só este navegador tem (o mesmo de "Apagar esta flor").
- * Devolve um aviso quando ela continua no ar.
+ * Apaga a versão anterior e diz se isso foi confirmado. Se a chamada falha, repete uma vez: quando
+ * só a resposta se perdeu, o servidor responde que a flor já não existe.
  */
-const removePrevious = async (previous: Previous): Promise<string | undefined> => {
-  const kept = previous.linkTaken ? KEPT_PREVIOUS : KEPT_UNSHARED;
+const removePrevious = async (previous: Previous): Promise<boolean> => {
   try {
-    const result = await deleteGift(previous.id, previous.deleteToken);
-    // se ela já não existe (apagada em outra aba ou vencida), não há o que avisar
-    if (!result.ok && !result.gone) return kept;
-    forgetSentGift(previous.id);
-    return undefined;
+    return await requestRemoval(previous);
   } catch {
-    return kept;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    return requestRemoval(previous).catch(() => false);
   }
 };
 
@@ -68,8 +79,12 @@ export const Creator = () => {
 
   /** Apaga a versão anterior com o link da nova já na tela; o aviso, se houver, chega depois. */
   const replace = async (old: Previous, id: string) => {
-    const notice = await removePrevious(old);
-    if (notice) setSent((current) => (current?.id === id ? { ...current, notice } : current));
+    const notify = (notice?: string) => setSent((current) => (current?.id === id ? { ...current, notice } : current));
+    const unconfirmed = old.linkTaken ? UNCONFIRMED : UNCONFIRMED_UNSHARED;
+    const slow = setTimeout(() => notify(unconfirmed), CONFIRM_MS);
+    const removed = await removePrevious(old);
+    clearTimeout(slow);
+    notify(removed ? undefined : unconfirmed);
   };
 
   const send = async () => {

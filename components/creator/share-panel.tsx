@@ -19,7 +19,7 @@ type SharePanelProps = {
   id: string;
   /** token de exclusão desta flor */
   deleteToken: string;
-  /** aviso sobre a versão anterior, quando ela não pôde ser apagada */
+  /** aviso sobre a versão anterior, quando não deu para confirmar que ela foi apagada */
   notice?: string;
   /** volta para a criação, com tudo como estava; diz se o link já foi copiado ou compartilhado */
   onBack: (linkTaken: boolean) => void;
