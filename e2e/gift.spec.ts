@@ -19,6 +19,7 @@ test("a flor chega inteira em outro navegador e o bilhete aparece depois que ela
   await other.goto(link);
   await expect(title(other, "chegou uma flor pra você")).toBeVisible();
   await expect(other.getByText("Ana,")).toBeVisible();
+  await expect(other).toHaveTitle("Chegou uma flor pra você · Mimoflor");
 
   // o convite continua lá depois de recarregar: a flor está no banco
   await other.reload();
@@ -79,8 +80,15 @@ test("com a chave errada, a flor não abre", async ({ page }) => {
 test("um código que não existe leva à página da flor perdida", async ({ page }) => {
   await page.goto("/app/f/AAAAAAAAAA#chave");
   await expect(title(page, "Esta flor não está mais aqui")).toBeVisible();
+  await expect(page).toHaveTitle("Esta flor não está mais aqui · Mimoflor");
   await page.getByRole("link", { name: "Voltar para o app" }).click();
   await expect(page).toHaveURL(/\/app$/);
+});
+
+test("um endereço cortado também diz no título da aba que a flor não está lá", async ({ page }) => {
+  await page.goto("/app/f/AAAA");
+  await expect(title(page, "Esta flor não está mais aqui")).toBeVisible();
+  await expect(page).toHaveTitle("Esta flor não está mais aqui · Mimoflor");
 });
 
 test("dá para voltar e mudar a flor sem perder o que foi escrito", async ({ page }) => {
