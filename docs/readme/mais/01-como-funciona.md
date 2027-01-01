@@ -5,7 +5,7 @@
 3. O link é `/app/f/<código>#<chave>`. O que vem depois do `#` nunca sai do navegador: não chega ao servidor, ao banco nem aos logs.
 4. Quem recebe abre o link, o navegador busca o texto cifrado pelo código e decifra com a chave do `#`.
 5. Para quem enviou poder apagar a flor sem conta, o navegador sorteia também um token de exclusão. O servidor guarda só o SHA-256 dele; o token fica no `localStorage` de quem enviou (`mimoflor:sent-gifts:v1`), e a ação `deleteGift(id, token)` apaga a flor se o hash bater. Em "Mudar a flor" depois de enviar, a versão anterior é apagada assim (com o token dela) logo depois que a nova é guardada, a menos que quem envia desmarque a opção.
-6. O que se digita não é guardado no aparelho, e a chave só existe no link. Por isso o navegador pergunta antes de recarregar ou fechar a aba enquanto houver texto digitado, ou um link que ainda não foi copiado nem compartilhado; "Criar outra flor" faz a mesma pergunta na tela.
+6. O que se digita não é guardado no aparelho, e a chave só existe no link. Por isso o navegador pergunta antes de recarregar ou fechar a aba enquanto houver texto digitado, ou um link que ainda não foi copiado nem compartilhado, mesmo com a pessoa em outra página do site (o que está na criação fica na memória da aba, em `components/creator/creator-provider.tsx`); "Criar outra flor" faz a mesma pergunta na tela.
 
 | Peça | Onde fica |
 |---|---|

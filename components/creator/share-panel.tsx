@@ -6,7 +6,6 @@ import { Flower } from "@/components/flower";
 import { BackIcon, ChatIcon, CheckIcon, CopyIcon, ShareIcon } from "@/components/icons";
 import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui";
 import { useCanShare } from "@/hooks/use-browser";
-import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { cn } from "@/lib/cn";
 import type { Gift } from "@/lib/gift";
 import { SHARE_TEXT, whatsappUrl } from "@/lib/share";
@@ -21,8 +20,14 @@ type SharePanelProps = {
   deleteToken: string;
   /** aviso sobre a versão anterior, quando não deu para confirmar que ela foi apagada */
   notice?: string;
-  /** volta para a criação, com tudo como estava; diz se o link já foi copiado ou compartilhado */
-  onBack: (linkTaken: boolean) => void;
+  /** o link já foi copiado ou compartilhado */
+  linkTaken: boolean;
+  onLinkTaken: () => void;
+  /** a flor foi apagada por aqui */
+  deleted: boolean;
+  onDeleted: () => void;
+  /** volta para a criação, com tudo como estava */
+  onBack: () => void;
   /** começa uma flor nova, do zero */
   onRestart: () => void;
 };
@@ -34,13 +39,9 @@ const COPY_FAILED = "Não deu para copiar. O link está selecionado: copie por e
 const SHARE_FAILED = "Não deu para compartilhar. O link está selecionado: copie e cole na conversa.";
 
 /** A flor pronta: prévia, o link e os jeitos de enviar. */
-export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRestart }: SharePanelProps) => {
+export const SharePanel = ({ gift, link, id, deleteToken, notice, linkTaken, onLinkTaken, deleted, onDeleted, onBack, onRestart }: SharePanelProps) => {
   const [copied, setCopied] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [deleted, setDeleted] = useState(false);
-  // a chave só existe no link: até ele ser copiado ou compartilhado, sair da página o perde de vez
-  const [linkTaken, setLinkTaken] = useState(false);
-  useLeaveWarning(!linkTaken && !deleted);
   // "Criar outra flor" também tira o link da tela: sem ele copiado, pergunta antes
   const [confirming, setConfirming] = useState(false);
   const restartButton = useRef<HTMLButtonElement>(null);
@@ -77,7 +78,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
-      setLinkTaken(true);
+      onLinkTaken();
     } catch {
       // sem permissão para a área de transferência, ou navegador sem ela
       fail(COPY_FAILED);
@@ -90,7 +91,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
     setFailure(null);
     try {
       await navigator.share({ title: "Uma flor pra você", text: SHARE_TEXT, url: link });
-      setLinkTaken(true);
+      onLinkTaken();
     } catch (error) {
       // fechar a folha sem escolher ninguém não é erro
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -126,7 +127,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
       </div>
 
       <div className="flex flex-col lg:flex-1">
-        <button type="button" onClick={() => onBack(linkTaken)} className="mb-2 inline-flex min-h-11 w-fit cursor-pointer items-center gap-1.5 rounded-full pr-3 text-[15px] text-muted hover:text-ink">
+        <button type="button" onClick={onBack} className="mb-2 inline-flex min-h-11 w-fit cursor-pointer items-center gap-1.5 rounded-full pr-3 text-[15px] text-muted hover:text-ink">
           <BackIcon /> Mudar a flor
         </button>
         <h1 ref={heading} tabIndex={-1} className="font-serif text-[28px] font-medium tracking-[-0.01em] focus:outline-none lg:text-4xl">
@@ -151,7 +152,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
             readOnly
             value={link}
             onFocus={(event) => event.target.select()}
-            onCopy={() => setLinkTaken(true)}
+            onCopy={onLinkTaken}
             className="min-w-0 flex-1 bg-transparent text-sm text-muted focus:outline-none"
           />
           <button
@@ -173,7 +174,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
             </button>
           ) : (
             // sem a folha de compartilhar, o wa.me é o jeito: o link inteiro vai no endereço (ver a política)
-            <a href={whatsappUrl(link)} target="_blank" rel="noopener noreferrer" onClick={() => setLinkTaken(true)} className={PRIMARY_BUTTON}>
+            <a href={whatsappUrl(link)} target="_blank" rel="noopener noreferrer" onClick={onLinkTaken} className={PRIMARY_BUTTON}>
               <ChatIcon /> WhatsApp
             </a>
           )}
@@ -219,7 +220,7 @@ export const SharePanel = ({ gift, link, id, deleteToken, notice, onBack, onRest
             </div>
           </div>
         )}
-        <DeleteGift id={id} token={deleteToken} onDeleted={() => setDeleted(true)} className="mt-2 self-center lg:self-start" />
+        <DeleteGift id={id} token={deleteToken} onDeleted={onDeleted} className="mt-2 self-center lg:self-start" />
       </div>
     </div>
   );

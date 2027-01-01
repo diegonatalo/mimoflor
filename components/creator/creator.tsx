@@ -1,28 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Flower } from "@/components/flower";
 import { LegalLinks } from "@/components/legal-links";
 import { INITIAL_DRAFT, choiceOf, giftFromDraft, type Draft } from "@/lib/creator";
-import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { forgetSentGift, rememberSentGift } from "@/hooks/use-sent-gifts";
 import { createGift, deleteGift } from "@/lib/data/actions";
 import { newDeleteToken } from "@/lib/delete-token";
 import { flowerName } from "@/lib/flowers";
-import type { Gift } from "@/lib/gift";
-import { sealGift, type Sealed } from "@/lib/gift-crypto";
+import { sealGift } from "@/lib/gift-crypto";
 import { STORE_LIMITS } from "@/lib/sealed";
 import { giftUrl } from "@/lib/share";
+import { useCreatorState, type Previous, type Sent } from "./creator-provider";
 import { FlowerForm } from "./flower-form";
 import { SharePanel } from "./share-panel";
-
-type Sent = { gift: Gift; link: string; id: string; deleteToken: string; notice?: string };
-/** A flor já enviada que a nova versão substitui (depois de "Mudar a flor"). */
-type Previous = { id: string; deleteToken: string; linkTaken: boolean };
-/** O último envio que não teve resposta boa, para repetir o mesmo pedido se nada mudou. */
-type Attempt = { draft: Draft; gift: Gift; key: string; sealed: Sealed; deleteToken: string };
 
 // Sem a confirmação do servidor não dá para saber: a flor pode ter saído e só a resposta ter se perdido.
 const UNCONFIRMED =
@@ -58,33 +51,30 @@ const removePrevious = async (previous: Previous): Promise<boolean> => {
 
 /** Tela do app: monta a flor, cifra no aparelho, guarda e mostra o link. */
 export const Creator = () => {
-  const [draft, setDraft] = useState<Draft>(INITIAL_DRAFT);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<Sent | null>(null);
-  const [previous, setPrevious] = useState<Previous | null>(null);
-  const [replacePrevious, setReplacePrevious] = useState(true);
+  const {
+    draft, setDraft, sending, setSending, error, setError, sent, setSent,
+    previous, setPrevious, replacePrevious, setReplacePrevious, attempt, setAttempt,
+  } = useCreatorState();
   // depois de voltar do painel, o formulário leva o foco à flor marcada
   const [returned, setReturned] = useState(false);
-  const attempt = useRef<Attempt | null>(null);
 
   const flower = choiceOf(draft);
-  // o texto não fica guardado no aparelho (é promessa da política): recarregar o perderia. Com a
-  // flor enviada, quem cuida do aviso é o SharePanel, enquanto o link não sai daqui.
-  useLeaveWarning(!sent && Boolean(draft.to.trim() || draft.note.trim()));
   // durante o envio a flor já foi cifrada: uma mudança ficaria fora dela, sem aviso
   const change = (patch: Partial<Draft>) => {
     if (!sending) setDraft((current) => ({ ...current, ...patch }));
   };
 
+  /** Muda a flor enviada, se ela ainda é a que está na tela. */
+  const updateSent = (id: string, patch: Partial<Sent>) =>
+    setSent((current) => (current?.id === id ? { ...current, ...patch } : current));
+
   /** Apaga a versão anterior com o link da nova já na tela; o aviso, se houver, chega depois. */
   const replace = async (old: Previous, id: string) => {
-    const notify = (notice?: string) => setSent((current) => (current?.id === id ? { ...current, notice } : current));
     const unconfirmed = old.linkTaken ? UNCONFIRMED : UNCONFIRMED_UNSHARED;
-    const slow = setTimeout(() => notify(unconfirmed), CONFIRM_MS);
+    const slow = setTimeout(() => updateSent(id, { notice: unconfirmed }), CONFIRM_MS);
     const removed = await removePrevious(old);
     clearTimeout(slow);
-    notify(removed ? undefined : unconfirmed);
+    updateSent(id, { notice: removed ? undefined : unconfirmed });
   };
 
   const send = async () => {
@@ -93,19 +83,21 @@ export const Creator = () => {
     try {
       // A resposta pode ter se perdido com a flor já guardada: sem mudança no rascunho, vai o mesmo
       // pedido de novo, e o servidor devolve essa flor em vez de criar outra.
-      if (attempt.current?.draft !== draft) {
+      let current = attempt;
+      if (current?.draft !== draft) {
         const gift = giftFromDraft(draft);
         const { key, ...sealed } = await sealGift(gift);
         // só quem tem este token consegue apagar a flor depois; o servidor guarda só o hash dele
-        attempt.current = { draft, gift, key, sealed, deleteToken: newDeleteToken() };
+        current = { draft, gift, key, sealed, deleteToken: newDeleteToken() };
+        setAttempt(current);
       }
-      const { gift, key, sealed, deleteToken } = attempt.current;
+      const { gift, key, sealed, deleteToken } = current;
       const result = await createGift({ ...sealed, deleteToken });
       if (result.ok) {
-        attempt.current = null;
+        setAttempt(null);
         // O link leva a única cópia da chave: ele aparece assim que a flor está guardada, e nada do
         // que vem depois (lembrar a flor, apagar a anterior) pode atrasá-lo ou impedi-lo.
-        setSent({ gift, link: giftUrl(window.location.origin, result.id, key), id: result.id, deleteToken });
+        setSent({ gift, link: giftUrl(window.location.origin, result.id, key), id: result.id, deleteToken, linkTaken: false, deleted: false });
         setPrevious(null);
         rememberSentGift(result.id, deleteToken);
         if (previous && replacePrevious) void replace(previous, result.id);
@@ -133,8 +125,12 @@ export const Creator = () => {
             id={sent.id}
             deleteToken={sent.deleteToken}
             notice={sent.notice}
-            onBack={(linkTaken) => {
-              setPrevious({ id: sent.id, deleteToken: sent.deleteToken, linkTaken });
+            linkTaken={sent.linkTaken}
+            onLinkTaken={() => updateSent(sent.id, { linkTaken: true })}
+            deleted={sent.deleted}
+            onDeleted={() => updateSent(sent.id, { deleted: true })}
+            onBack={() => {
+              setPrevious(sent);
               setReplacePrevious(true);
               setReturned(true);
               setSent(null);

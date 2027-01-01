@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Fraunces } from "next/font/google";
 import "./globals.css";
+import { CreatorProvider } from "@/components/creator/creator-provider";
 import { SkipLink } from "@/components/skip-link";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_COLORS, THEME_KEY } from "@/lib/storage-keys";
@@ -48,7 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="min-h-dvh">
         <SkipLink className="sr-only rounded-full bg-accent px-5 py-3 font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50" />
-        {children}
+        <CreatorProvider>{children}</CreatorProvider>
       </body>
     </html>
   );

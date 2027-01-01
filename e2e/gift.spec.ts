@@ -221,6 +221,23 @@ test("com texto digitado, recarregar pede confirmação e, se a pessoa fica, o t
   expect(await asksOnReload(page)).toBe(false);
 });
 
+test("em outra página do site, recarregar ainda pede confirmação, e o texto espera a volta", async ({ page }) => {
+  await fillFlower(page, { to: "Ana", note: NOTE });
+  const footer = page.getByRole("navigation", { name: "Rodapé" });
+  await footer.getByRole("link", { name: "Privacidade" }).click();
+  await expect(title(page, "Privacidade")).toBeVisible();
+  expect(await asksOnReload(page)).toBe(true);
+
+  // o Next guarda só 3 telas escondidas: na volta, a de criação já foi descartada e nasce de novo
+  await footer.getByRole("link", { name: "Termos de uso" }).click();
+  await expect(title(page, "Termos de uso")).toBeVisible();
+  await page.getByRole("banner").getByRole("link", { name: "Mimoflor, página inicial" }).click();
+  await expect(title(page, /Mande uma flor que/)).toBeVisible();
+  await footer.getByRole("link", { name: "Abrir o app" }).click();
+  await expect(page.getByRole("textbox", { name: "Para" })).toHaveValue("Ana");
+  await expect(page.getByRole("textbox", { name: "Bilhete surpresa" })).toHaveValue(NOTE);
+});
+
 test("recarregar antes de copiar o link pede confirmação; depois de copiar, não", async ({ page }) => {
   // sem tocar na área de transferência de quem roda o teste
   await page.addInitScript(() =>

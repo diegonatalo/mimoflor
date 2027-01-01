@@ -1,7 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Creator } from "@/components/creator/creator";
+import { CreatorProvider } from "@/components/creator/creator-provider";
 import { fromBase64Url } from "@/lib/base64url";
 import { createGift, deleteGift } from "@/lib/data/actions";
 import { isDeleteToken } from "@/lib/delete-token";
@@ -34,14 +36,14 @@ describe("Creator", () => {
 
   it("o bilhete surpresa conta os caracteres", async () => {
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.type(screen.getByRole("textbox", { name: "Bilhete surpresa" }), "Oi");
     expect(screen.getByText(/2\/280/)).toBeInTheDocument();
   });
 
   it.each(["Para", "Bilhete surpresa"])("com texto em %s, pergunta antes de sair, e não guarda nada no aparelho", async (name) => {
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     expect(asksBeforeLeaving()).toBe(false);
     await fill(user, name, "Ana");
     expect(asksBeforeLeaving()).toBe(true);
@@ -56,7 +58,7 @@ describe("Creator", () => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     remove.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await fill(user, "Para", "Ana");
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     const copy = await screen.findByRole("button", { name: "Copiar" });
@@ -74,9 +76,53 @@ describe("Creator", () => {
     expect(asksBeforeLeaving()).toBe(false);
   });
 
+  /** O site com a tela de criação à vista, escondida (como o Next faz ao navegar) ou descartada. */
+  const Site = ({ creator }: { creator: "visible" | "hidden" | "gone" }) => (
+    <CreatorProvider>
+      {creator !== "gone" && (
+        <Activity mode={creator}>
+          <Creator />
+        </Activity>
+      )}
+    </CreatorProvider>
+  );
+
+  it.each(["hidden", "gone"] as const)("em outra página do site (tela %s), ainda pergunta antes de sair, e o texto continua lá na volta", async (creator) => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Site creator="visible" />);
+    await fill(user, "Para", "Ana");
+    await fill(user, "Bilhete surpresa", "Lembrei de você.");
+    rerender(<Site creator={creator} />);
+    expect(asksBeforeLeaving()).toBe(true);
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+
+    rerender(<Site creator="visible" />);
+    expect(screen.getByRole("textbox", { name: "Para" })).toHaveValue("Ana");
+    expect(screen.getByRole("textbox", { name: "Bilhete surpresa" })).toHaveValue("Lembrei de você.");
+  });
+
+  it.each(["hidden", "gone"] as const)("o link que chega com a pessoa em outra página do site (tela %s) espera por ela", async (creator) => {
+    let finish: (result: { ok: true; id: string }) => void = () => {};
+    send.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    const { rerender } = render(<Site creator="visible" />);
+    await user.click(screen.getByRole("button", { name: "Enviar flor" }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    rerender(<Site creator={creator} />);
+    await act(async () => finish({ ok: true, id: "abcDEF1234" }));
+    expect(asksBeforeLeaving()).toBe(true);
+
+    rerender(<Site creator="visible" />);
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Link da flor" }).value).toContain("/app/f/abcDEF1234#");
+    await user.click(screen.getByRole("button", { name: "Copiar" }));
+    rerender(<Site creator={creator} />);
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
   it("tipo e cor só aparecem para a rosa", async () => {
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     expect(screen.getByRole("group", { name: "Tipo de rosa" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: "Girassol" }));
@@ -86,7 +132,7 @@ describe("Creator", () => {
 
   it("o buquê pede só a cor das rosas", async () => {
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("radio", { name: "Buquê" }));
     expect(screen.queryByRole("group", { name: "Tipo de rosa" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Azul" }));
@@ -97,7 +143,7 @@ describe("Creator", () => {
   it("envia só o presente cifrado e mostra o link com a chave", async () => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
 
     await user.type(screen.getByRole("textbox", { name: "Para" }), "Ana");
     await fill(user, "Bilhete surpresa", "Lembrei de você.");
@@ -125,7 +171,7 @@ describe("Creator", () => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     remove.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
 
     await user.click(await screen.findByRole("button", { name: "Apagar esta flor" }));
@@ -142,7 +188,7 @@ describe("Creator", () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     remove.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await fill(user, "Para", "Ana");
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
@@ -165,7 +211,7 @@ describe("Creator", () => {
   it("dá para manter a versão anterior ao mudar a flor", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("checkbox", { name: "Apagar a versão anterior ao enviar" }));
@@ -180,7 +226,7 @@ describe("Creator", () => {
   it("se a nova versão não for guardada, a anterior continua no ar", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: false, error: "Erro" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
@@ -195,7 +241,7 @@ describe("Creator", () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     remove.mockResolvedValue({ ok: false, error: "Muitos pedidos em pouco tempo." });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
@@ -214,7 +260,7 @@ describe("Creator", () => {
     const resend = async () => {
       send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      render(<Creator />);
+      render(<Creator />, { wrapper: CreatorProvider });
       await user.click(screen.getByRole("button", { name: "Enviar flor" }));
       await user.click(await screen.findByRole("button", { name: "Copiar" }));
       await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
@@ -275,7 +321,7 @@ describe("Creator", () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     remove.mockResolvedValue({ ok: false, error: "Muitos pedidos em pouco tempo." });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Copiar" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
@@ -290,7 +336,7 @@ describe("Creator", () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     remove.mockResolvedValue({ ok: false, gone: true, error: "Esta flor já foi apagada ou venceu." });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Mudar a flor" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
@@ -306,7 +352,7 @@ describe("Creator", () => {
       .mockRejectedValueOnce(new Error("rede"))
       .mockResolvedValueOnce({ ok: true, id: "abcDEF1234" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para enviar agora");
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
@@ -322,7 +368,7 @@ describe("Creator", () => {
   });
 
   it("mostra Privacidade e Termos na tela de criação", () => {
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     expect(screen.getByRole("link", { name: "Privacidade" })).toHaveAttribute("href", "/privacidade");
     expect(screen.getByRole("link", { name: "Termos de uso" })).toHaveAttribute("href", "/termos");
   });
@@ -330,7 +376,7 @@ describe("Creator", () => {
   it("sem copiar o link, criar outra flor pergunta antes, e voltar mantém o link na tela", async () => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await fill(user, "Bilhete surpresa", "Oi");
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Criar outra flor" }));
@@ -350,7 +396,7 @@ describe("Creator", () => {
     let finish: (result: { ok: false; error: string }) => void = () => {};
     send.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await fill(user, "Para", "Ana");
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await fill(user, "Bilhete surpresa", "Atrasado");
@@ -366,7 +412,7 @@ describe("Creator", () => {
   it("criar outra flor não apaga a anterior", async () => {
     send.mockResolvedValueOnce({ ok: true, id: "abcDEF1234" }).mockResolvedValueOnce({ ok: true, id: "ghiJKL5678" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name: "Copiar" }));
     await user.click(await screen.findByRole("button", { name: "Criar outra flor" }));
@@ -380,7 +426,7 @@ describe("Creator", () => {
   it("sem a folha de compartilhar, o botão do WhatsApp usa o wa.me", async () => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     const whatsapp = await screen.findByRole("link", { name: "WhatsApp" });
     expect(new URL(whatsapp.getAttribute("href") ?? "").hostname).toBe("wa.me");
@@ -393,7 +439,7 @@ describe("Creator", () => {
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     try {
       const user = userEvent.setup();
-      render(<Creator />);
+      render(<Creator />, { wrapper: CreatorProvider });
       await user.click(screen.getByRole("button", { name: "Enviar flor" }));
       await user.click(await screen.findByRole("button", { name: "Enviar pelo WhatsApp ou outro app" }));
 
@@ -408,7 +454,7 @@ describe("Creator", () => {
   it("na prévia, um nome com palavra longa quebra a linha", async () => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     const to = "B".repeat(40);
 
     await fill(user, "Para", to);
@@ -421,7 +467,7 @@ describe("Creator", () => {
   it("mostra o erro do servidor e deixa tentar de novo", async () => {
     send.mockResolvedValue({ ok: false, error: "Muitas flores em pouco tempo. Espere um pouco e tente de novo." });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Muitas flores em pouco tempo");
     const button = screen.getByRole("button", { name: "Enviar flor" });
@@ -434,7 +480,7 @@ describe("Creator", () => {
     let finish: (value: { ok: true; id: string }) => void = () => {};
     send.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     const busy = await screen.findByRole("button", { name: "Guardando a flor…" });
     expect(busy).toHaveAttribute("aria-disabled", "true");
@@ -448,7 +494,7 @@ describe("Creator", () => {
   it.each(["Mudar a flor", "Criar outra flor"])("%s leva o foco à flor marcada no formulário", async (name) => {
     send.mockResolvedValue({ ok: true, id: "abcDEF1234" });
     const user = userEvent.setup();
-    render(<Creator />);
+    render(<Creator />, { wrapper: CreatorProvider });
     await user.click(screen.getByRole("radio", { name: "Lírio" }));
     await user.click(screen.getByRole("button", { name: "Enviar flor" }));
     await user.click(await screen.findByRole("button", { name }));
